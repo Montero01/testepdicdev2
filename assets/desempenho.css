@@ -116,10 +116,9 @@
 .pdi-perf-diff { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0; }
 .pdi-perf-diff > div { min-width:0; padding:12px; border:1px solid #e0e6ec; border-radius:8px; background:#fafbfc; }
 .pdi-perf-empty { padding:24px 12px; color:#6c7985; text-align:center; background:#f8fafb; border:1px dashed #dce3ea; border-radius:8px; font-size:.85rem; }
-.pdi-perf-pcp-form { grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr); align-items:start; }
+.pdi-perf-pcp-form { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
 .pdi-perf-pcp-form > p, .pdi-perf-pcp-form > button { grid-column:1 / -1; }
 .pdi-perf-pcp-form > button { justify-self:end; }
-.pdi-perf-pcp-form .pdi-perf-field:first-child input { min-height:60px; font-size:1.6rem; font-weight:650; letter-spacing:-.03em; }
 .pdi-perf-entry-card > .pdi-perf-access-badge { margin-bottom:12px; }
 .pdi-cash-money-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .pdi-cash-total-field { grid-column:1 / -1; background:#fff5ec; border:1px solid #ffdabd; border-radius:10px; padding:16px; }

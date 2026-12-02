@@ -68,8 +68,23 @@
     if (Number(m2) > 0 && !items.length) throw new Error('Informe os pedidos que correspondem aos m² salvos.');
     return items;
   }
+  function parseOrder(raw) {
+    const order = String(raw).trim();
+    if (!/^\d{1,20}$/.test(order)) throw new Error('Informe o número de um pedido, com até 20 dígitos. Registre cada atendimento separadamente.');
+    return [order];
+  }
+  function sellerField(form, name, value = '', snapshot = '') {
+    const wrap = el('div', 'pdi-perf-field'), select = el('select'), label = el('label', '', 'Vendedor responsável');
+    select.id = `pdi-perf-${name}`; select.name = name; select.required = true; label.htmlFor = select.id;
+    const empty = el('option', '', 'Selecione o Consultor de Vendas'); empty.value = ''; select.append(empty);
+    for (const seller of context.sellers || []) { const option = el('option', '', seller.name); option.value = seller.id; select.append(option); }
+    if (value && !(context.sellers || []).some(seller => seller.id === value)) {
+      const previous = el('option', '', `${snapshot || 'Vendedor registrado'} · cadastro anterior`); previous.value = value; select.append(previous);
+    }
+    select.value = value; wrap.append(label, select); form.append(wrap); return select;
+  }
   function message(error) {
-    if (error?.code === '23505') return 'O lançamento de hoje já foi registrado. Atualize a tela para consultá-lo.';
+    if (error?.code === '23505') return 'Este registro já existe. Atualize a tela antes de tentar novamente.';
     if (error?.code === '42501') return 'Seu perfil não tem permissão para esta operação. Atualize a tela ou procure a gestão.';
     if (error?.code === '22023') return error.message;
     if (error instanceof Error) return error.message;
@@ -79,7 +94,7 @@
   let activeModule = 'pcp';
   const isCashPosition = value => ['opdecaixa','opcaixa','operadordecaixa','operadoradecaixa','caixa'].includes(String(value || '').trim().toLowerCase().replace(/[.\s]+/g, ''));
   let epoch = 0, request = 0, busy = false, subscription;
-  let wasteData={rows:[],count:0},wastePage=0,recordWaste=new Map(),recordWasteIds=new Map(),ownWasteToday=null,wasteDraft=crypto.randomUUID();
+  let wasteData={rows:[],count:0},wastePage=0,ownWasteToday=null,wasteDraft=crypto.randomUUID(),entryDraft=crypto.randomUUID();
   let recordAdjustments=null;let page = 0, logPage = 0, rankPage = 0, dashboard = null, rows = [], count = 0, editId = null;
   let filters = { pcp: '', start: '', end: '' };
   function current(e) { return e === epoch && !!user; }
@@ -94,7 +109,7 @@
   }
   function reset() {
     cashController?.destroy(); cashController = null;
-    epoch++; request++; busy = false; context = null; dashboard = null; rows = []; wasteData={rows:[],count:0};recordWaste.clear();recordWasteIds.clear();ownWasteToday=null;wasteDraft=crypto.randomUUID();editId = null;
+    epoch++; request++; busy = false; context = null; dashboard = null; rows = []; wasteData={rows:[],count:0};ownWasteToday=null;wasteDraft=crypto.randomUUID();entryDraft=crypto.randomUUID();editId = null;
     root?.remove(); menu?.remove(); root = menu = null;
     const nav = $('#pdi-perf-employee-nav'); nav?.remove();
     const base = $('#pdi-perf-employee-base'); if (base) base.hidden = false;
@@ -201,22 +216,19 @@
       if (!context || (!context.is_pcp && !context.can_manage)) { root.replaceChildren(el('p', 'pdi-perf-status', 'Não há formulário de desempenho configurado para seu cargo.')); return; }
       if (!filters.start) filters.start = context.today.slice(0, 8) + '01';
       if (!filters.end) filters.end = context.today;
-      const q = filterQuery(db.from('pdi_pcp_daily').select('id,pcp_id,work_date,m2_saved,order_numbers,m2_analyzed,pcp_name_snapshot,sector_snapshot,revision,created_at,created_by,updated_at,updated_by', { count: 'exact' }))
-        .order('work_date', { ascending: false }).order('id', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
-      const todayQuery = context.can_collect && context.is_pcp ? db.from('pdi_pcp_daily').select('id,m2_saved,m2_analyzed,order_numbers').eq('pcp_id', user.id).eq('work_date', context.today).maybeSingle() : Promise.resolve({ data: null });
+      const q = filterQuery(db.from('pdi_pcp_daily').select('id,pcp_id,work_date,m2_saved,order_numbers,m2_analyzed,entry_kind,seller_id,seller_name_snapshot,pcp_name_snapshot,sector_snapshot,revision,created_at,created_by,updated_at,updated_by', { count: 'exact' }))
+        .order('work_date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
       const dashboardQuery = context.can_manage
         ? db.rpc('pdi_pcp_dashboard', { p_start_date: filters.start, p_end_date: filters.end, p_pcp_id: filters.pcp || null })
         : Promise.resolve({ data: null });
       const todayWasteQuery=context.is_pcp?db.from('pdi_pcp_waste').select('id,entry_id,m2_wasted').eq('pcp_id',user.id).eq('work_date',context.today).maybeSingle():Promise.resolve({data:null});
-      const [list, today, summary, wasted, ownWaste] = await Promise.all([q, todayQuery, dashboardQuery,db.rpc('pdi_pcp_waste_entries',{p_start_date:filters.start,p_end_date:filters.end,p_pcp_id:filters.pcp||null,p_offset:wastePage*PAGE}),todayWasteQuery]);
+      const [list, summary, wasted, ownWaste] = await Promise.all([q, dashboardQuery,db.rpc('pdi_pcp_waste_entries',{p_start_date:filters.start,p_end_date:filters.end,p_pcp_id:filters.pcp||null,p_offset:wastePage*PAGE}),todayWasteQuery]);
       if (!current(e) || r !== request) return;
-      if (list.error) throw list.error; if (today.error) throw today.error;
+      if (list.error) throw list.error;
       if(wasted.error)throw wasted.error;wasteData={rows:wasted.data?.rows||[],count:wasted.data?.count||0};
       rows = list.data || []; count = list.count || 0; editId = null;ownWasteToday=ownWaste.error?null:ownWaste.data;
-      const recordFiles=rows.length?await db.from('pdi_pcp_waste').select('id,entry_id,m2_wasted').in('entry_id',rows.map(row=>row.id)): {data:[]};
-      if(!current(e)||r!==request)return;if(recordFiles.error)throw recordFiles.error;recordWaste=new Map((recordFiles.data||[]).map(w=>[w.entry_id,w.m2_wasted]));recordWasteIds=new Map((recordFiles.data||[]).filter(w=>w.id&&w.entry_id).map(w=>[w.entry_id,w.id]));
       dashboard = summary.error ? null : summary.data;
-      render(today.data, notice, summary.error);
+      render(context.own_today, notice, summary.error);
     } catch (error) { if (current(e) && r === request) {
       // Não exibe números antigos como se correspondessem a um novo filtro.
       root.replaceChildren(el('p', 'pdi-perf-status is-error', message(error)), button('Tentar novamente', () => refresh(), true));
@@ -229,25 +241,26 @@
   }
   function render(today, notice, dashboardError) {
     root.replaceChildren();
-    root.append(heading({title:'PCP',description:'PCP · Área recuperada em produção',badge:context.dashboard_only?'Somente consulta':context.can_correct?'Supervisão':'Registro diário',refresh:()=>refresh()}));
+    root.append(heading({title:'PCP',description:'Análise de pedidos e área recuperada em produção',badge:context.dashboard_only?'Somente consulta':context.can_correct?'Supervisão':'Atendimentos diários',refresh:()=>refresh()}));
     const msg = el('p', 'pdi-perf-status', notice); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite'); root.append(msg);
     if (context.can_collect && context.is_pcp) {
-      const c = card(`Resultado PCP · ${day(context.today)}`); c.classList.add('pdi-perf-entry-card');c.dataset.sectorPane='entry';
-      if(ownWasteToday?.m2_wasted!==null&&ownWasteToday?.m2_wasted!==undefined)c.append(el('p','pdi-perf-muted',`Desperdício já informado para hoje: ${fmt(ownWasteToday.m2_wasted)} m². Complete sua análise normalmente; o aproveitamento fica pendente até que os dados estejam completos.`));
-      if (today) {
-        c.classList.add('pdi-perf-completed'); c.prepend(el('span','pdi-perf-access-badge','Dia registrado'));
-        c.append(el('strong', 'pdi-perf-result', `Salvo: ${fmt(today.m2_saved)} m² · Analisado: ${today.m2_analyzed===null?'não informado':fmt(today.m2_analyzed)+' m²'}`), el('p', 'pdi-perf-muted', `Pedidos: ${today.order_numbers.join(', ') || 'Nenhum'}.
-O lançamento do dia foi concluído. Para correções, procure a supervisão.`));
-      } else {
-        c.append(el('p', 'pdi-perf-muted', 'Um lançamento por dia. Informe o total antes de registrar. A supervisão pode corrigir o lançamento com justificativa.'));
-        const form = el('form', 'pdi-perf-form pdi-perf-pcp-form');
-        const m2 = field(form, 'M² Salvo Dia', 'text', 'create-m2'); m2.inputMode = 'decimal'; m2.required = true; m2.maxLength = 13; m2.placeholder = 'Ex.: 12,350';
-        const analyzed=field(form,'M² Analisado','text','create-analyzed');analyzed.inputMode='decimal';analyzed.required=true;analyzed.maxLength=13;analyzed.placeholder='Ex.: 100,000';
-        const orders = field(form, 'Números dos pedidos para auditoria', 'textarea', 'create-orders'); orders.rows = 3; orders.maxLength = 4400; orders.placeholder = 'Ex.: 001234, 001235';
-        const hint = el('p', 'pdi-perf-muted', 'Use números separados por vírgula, espaço ou linha. Os pedidos podem ficar vazios somente quando analisado e salvo forem zero.'); form.append(hint);
-        const save = el('button', '', 'Registrar resultado de hoje'); save.type = 'submit'; form.append(save);
-        form.addEventListener('submit', event => { event.preventDefault(); createEntry(m2.value, orders.value,analyzed.value); }); c.append(form);
+      const c = card(`Novo atendimento · ${day(context.today)}`); c.classList.add('pdi-perf-entry-card');c.dataset.sectorPane='entry';
+      c.append(el('p', 'pdi-perf-muted', 'Registre um pedido por atendimento. Os valores são somados ao resultado do dia.'));
+      const totals = el('dl', 'pdi-perf-metrics pdi-perf-today-summary');
+      for (const [label, value] of [['Atendimentos hoje',fmt(today?.service_count || 0)],['M² analisados hoje',today?.total_analyzed===null?'Pendente':fmt(today?.total_analyzed || 0)],['M² salvos hoje',fmt(today?.total_saved || 0)]]) {
+        const metric = el('div', 'pdi-perf-metric'); metric.append(el('dt', '', label),el('dd', '', value)); totals.append(metric);
       }
+      c.append(totals);
+      if (Number(today?.entry_count || 0) > Number(today?.service_count || 0)) c.append(el('p', 'pdi-perf-muted', 'O total de hoje também inclui o registro diário anterior. Informe apenas os novos atendimentos para não repetir valores.'));
+      if(ownWasteToday?.m2_wasted!==null&&ownWasteToday?.m2_wasted!==undefined)c.append(el('p','pdi-perf-muted',`Desperdício informado pela supervisão para hoje: ${fmt(ownWasteToday.m2_wasted)} m². O aproveitamento é calculado sobre o total diário.`));
+      const form = el('form', 'pdi-perf-form pdi-perf-pcp-form');
+      const order = field(form, 'Número do pedido analisado', 'text', 'create-order'); order.inputMode = 'numeric'; order.required = true; order.maxLength = 20; order.pattern = '[0-9]{1,20}'; order.placeholder = 'Ex.: 001234';
+      const seller = sellerField(form, 'create-seller');
+      const analyzed=field(form,'M² analisados neste atendimento','text','create-analyzed');analyzed.inputMode='decimal';analyzed.required=true;analyzed.maxLength=13;analyzed.placeholder='Ex.: 100,000';
+      const m2 = field(form, 'M² salvos neste atendimento', 'text', 'create-m2'); m2.inputMode = 'decimal'; m2.required = true; m2.maxLength = 13; m2.placeholder = 'Ex.: 12,350 ou 0';
+      if (!(context.sellers || []).length) form.append(el('p', 'pdi-perf-muted', 'Nenhum Consultor de Vendas disponível. Solicite à gestão a conferência dos cargos cadastrados.'));
+      const save = el('button', '', 'Registrar atendimento'); save.type = 'submit'; form.append(save);
+      form.addEventListener('submit', event => { event.preventDefault(); createEntry(m2.value, order.value,analyzed.value,seller.value); }); c.append(form);
     }
     const manageEpoch=epoch,manageRoot=root;recordAdjustments=window.CDEManagement.recordActions({db,module:'pcp_m2',refresh:()=>{page=wastePage=0;return refresh();},alive:()=>current(manageEpoch)&&manageRoot.isConnected,isBusy:()=>busy});
     const filterHost = context.can_manage ? card('Filtros') : card('Lançamentos do período', true);
@@ -280,10 +293,21 @@ O lançamento do dia foi concluído. Para correções, procure a supervisão.`))
       logs.addEventListener('toggle', () => { if (logs.open && !logs.dataset.loaded) loadLogs(body, logs); });
     }
     const history = context.can_manage ? card('Lançamentos do período', true) : filterHost;history.dataset.sectorPane='history';
-    history.append(el('p', 'pdi-perf-muted', `${count} lançamento(s) no período. Cada lançamento corresponde a um PCP por dia.`));
+    history.append(el('p', 'pdi-perf-muted', `${count} registro(s) no período. Os novos registros identificam cada atendimento; os lançamentos diários anteriores foram preservados.`));
     if (!rows.length) history.append(el('p', 'pdi-perf-empty', 'Nenhum lançamento encontrado neste período.'));
     rows.forEach(row => history.append(record(row)));
     history.append(pager(page, count, n => { page = n; refresh().then(() => { const h = root && $('[data-sector-pane="history"]', root); if (h) h.open = true; }); }));
+    if(!context.can_manage){
+      const daily=el('details','pcp-daily');daily.append(el('summary','','Totais diários e desperdício'));
+      if(!wasteData.rows.length)daily.append(el('p','pdi-perf-empty','Nenhum total diário encontrado neste período.'));
+      for(const row of wasteData.rows){
+        const item=el('article','pdi-perf-daily-total pdi-perf-record');
+        const complete=row.complete===true&&Number(row.m2_analyzed)>0;
+        item.append(el('h3','',day(row.work_date)),el('p','',`Analisado: ${areaValue(row.m2_analyzed)} · Salvo: ${areaValue(row.m2_saved)} · Desperdício: ${areaValue(row.m2_wasted)}`),el('p','pdi-perf-muted',`Aproveitamento: ${complete?percent((Number(row.m2_analyzed)-Number(row.m2_wasted))/Number(row.m2_analyzed)*100):'Pendente de conferência'} · ${row.entry_count||0} lançamento(s)`));
+        daily.append(item);
+      }
+      daily.append(pager(wastePage,wasteData.count,n=>{wastePage=n;refresh().then(()=>{const h=root&&$('[data-sector-pane="history"]',root);if(h){h.open=true;const d=$('.pcp-daily',h);if(d)d.open=true;}});}));history.append(daily);
+    }
     if (context.can_correct) history.append(el('p', 'pdi-perf-muted', 'Abra “Ajustes” no lançamento existente. Não há cadastro em nome de outro PCP nesta etapa.'));window.CDECharts.organize(root,{key:'pcp',canManage:context.can_manage});
 
 
@@ -294,13 +318,13 @@ O lançamento do dia foi concluído. Para correções, procure a supervisão.`))
   function renderPcpDashboard(error){
     const c=card('Produção · indicadores do período');c.dataset.sectorPane='overview';if(error||!dashboard){c.append(el('p','pdi-perf-status is-error','Não foi possível consultar os indicadores.'));return;}
     const metrics=el('dl','pdi-perf-metrics');for(const[label,value]of[['M² analisados',areaValue(dashboard.total_analyzed)],['M² salvos',areaValue(dashboard.total_m2)],['M² desperdiçados',areaValue(dashboard.total_wasted)],['Aproveitamento',percent(dashboard.utilization_percent)],['Taxa de desperdício',percent(dashboard.waste_percent)],['Recuperação · salvo/analisado',percent(dashboard.recovery_percent)]]){const n=el('div','pdi-perf-metric');n.append(el('dt','',label),el('dd','',value));metrics.append(n);}c.append(metrics);
-    c.append(el('p','pdi-perf-muted',`${dashboard.entry_count} lançamento(s). ${dashboard.pending_count||0} pendente(s) de análise ou desperdício. Aproveitamento e taxa de desperdício do resumo consideram apenas pares informados.`),el('p','pdi-perf-muted','Aproveitamento = (analisado − desperdiçado) ÷ analisado × 100. Recuperação = salvo ÷ analisado × 100; os m² salvos já fazem parte da área analisada. Base zero: sem percentual.'));
+    c.append(el('p','pdi-perf-muted',`${dashboard.entry_count} lançamento(s). ${dashboard.pending_count||0} dia(s) por PCP pendente(s) de conferência. O desperdício é contado uma vez por PCP e dia; percentuais usam apenas os totais diários com base completa.`),el('p','pdi-perf-muted','Aproveitamento = (analisado − desperdiçado) ÷ analisado × 100. Recuperação = salvo ÷ analisado × 100; os m² salvos já fazem parte da área analisada. Base zero: sem percentual.'));
     window.CDECharts.pcp(c,dashboard,`${day(filters.start)} a ${day(filters.end)} · ${filters.pcp?(context.pcps||[]).find(p=>p.id===filters.pcp)?.name||'PCP selecionado':'Todos os PCPs autorizados'}`);const details=el('details','sector-existing');details.append(el('summary','','Rankings e informações existentes'));const rankings=el('div','pcp-ranking-grid');
     for(const [title,key,negative,isPercent]of[['Mais m² analisados','total_analyzed',false,false],['Mais m² salvos','total_m2',false,false],['Ranking de aproveitamento','utilization_percent',false,true],['Mais desperdício · indicador negativo','total_wasted',true,false]]){
       const panel=el('section',`pcp-ranking-card${negative?' pcp-ranking-negative':''}`);panel.append(el('h3','',title));const items=[...(dashboard.ranking||[])].filter(r=>r[key]!==null&&r[key]!==undefined).sort((a,b)=>Number(b[key])-Number(a[key])||a.name.localeCompare(b.name));
       if(!items.length)panel.append(el('p','pdi-perf-empty',isPercent?'Sem base completa para classificar o aproveitamento.':'Nenhum valor informado neste período.'));
       const max=Math.max(1,...items.map(r=>Number(r[key]))),list=el('ol','pdi-perf-ranking-list');let last=null,place=0;
-      items.forEach(row=>{if(last!==String(row[key]))place++;last=String(row[key]);const item=el('li','pdi-perf-rank-row'),head=el('div','pdi-perf-rank-heading');head.append(el('span','pdi-perf-place',`${place}º`),el('strong','pdi-perf-rank-name',row.name),el('strong','pdi-perf-rank-total',isPercent?percent(row[key]):areaValue(row[key])));const track=el('div','pdi-perf-rank-track'),bar=el('div','pdi-perf-rank-fill');bar.style.width=`${Math.max(0,Number(row[key]))/max*100}%`;track.setAttribute('aria-hidden','true');track.append(bar);item.append(head,track,el('p','pdi-perf-muted',`${row.entry_count} lançamento(s) · ${row.pending_count||0} pendência(s) de análise/desperdício`));list.append(item);});panel.append(list);if(isPercent)panel.append(el('p','pdi-perf-muted','Somente PCPs com análise e desperdício preenchidos em todos os lançamentos do recorte; percentual calculado sobre os totais.'));if(negative)panel.append(el('p','pdi-perf-muted','Maior volume perdido no topo: sinal de atenção, não de melhor desempenho. Compare também a taxa percentual e o volume analisado.'));rankings.append(panel);
+      items.forEach(row=>{if(last!==String(row[key]))place++;last=String(row[key]);const item=el('li','pdi-perf-rank-row'),head=el('div','pdi-perf-rank-heading');head.append(el('span','pdi-perf-place',`${place}º`),el('strong','pdi-perf-rank-name',row.name),el('strong','pdi-perf-rank-total',isPercent?percent(row[key]):areaValue(row[key])));const track=el('div','pdi-perf-rank-track'),bar=el('div','pdi-perf-rank-fill');bar.style.width=`${Math.max(0,Number(row[key]))/max*100}%`;track.setAttribute('aria-hidden','true');track.append(bar);item.append(head,track,el('p','pdi-perf-muted',`${row.entry_count} lançamento(s) · ${row.pending_count||0} pendência(s) de análise/desperdício`));list.append(item);});panel.append(list);if(isPercent)panel.append(el('p','pdi-perf-muted','Somente PCPs com análise e desperdício completos em todos os dias do recorte; percentual calculado sobre os totais diários.'));if(negative)panel.append(el('p','pdi-perf-muted','Maior volume perdido no topo: sinal de atenção, não de melhor desempenho. Compare também a taxa percentual e o volume analisado.'));rankings.append(panel);
     }details.append(rankings);c.append(details);
     const daily=el('details','pcp-daily');daily.append(el('summary','','Métricas por dia'));for(const d of dashboard.daily||[]){const row=el('article','pdi-perf-record');row.append(el('h3','',day(d.date)),el('p','',`Analisado: ${areaValue(d.analyzed)} · Salvo: ${areaValue(d.saved)} · Desperdício: ${areaValue(d.wasted)}`),el('p','pdi-perf-muted',`Aproveitamento: ${percent(d.utilization_percent)} · ${d.pending_count} pendência(s)`));daily.append(row);}c.append(daily);
   }
@@ -319,7 +343,8 @@ O lançamento do dia foi concluído. Para correções, procure a supervisão.`))
     for(const row of wasteData.rows){
       const item=el('article','pdi-perf-record');item.append(el('h3','',`${day(row.work_date)} · ${row.pcp_name_snapshot}`),el('p','',`Analisado: ${areaValue(row.m2_analyzed)} · Salvo: ${areaValue(row.m2_saved)} · Desperdício: ${areaValue(row.m2_wasted)}`));
       if(row.waste_notes)item.append(el('p','pdi-perf-muted',`Observações / lista de reposições: ${row.waste_notes}`));
-      if(row.m2_analyzed===null||row.m2_analyzed===undefined)item.append(el('p','pdi-perf-muted','Análise do PCP ainda não informada. O desperdício pode ser registrado ou corrigido; o aproveitamento permanece pendente.'));
+      item.append(el('p','pdi-perf-muted',`${row.entry_count || 0} lançamento(s) do PCP neste dia. O desperdício é aplicado ao total diário.`));
+      if(row.complete===false||row.m2_analyzed===null||row.m2_analyzed===undefined)item.append(el('p','pdi-perf-muted','Base diária pendente: complete os atendimentos ou confira os valores. O aproveitamento fica disponível quando análise, área salva e desperdício forem compatíveis.'));
       const isCorrection=Boolean(row.waste_id),rowDraft=isCorrection?null:crypto.randomUUID();
       window.CDEManagement.editor({host:item,label:'Ajustes do desperdício',alive:()=>current(formEpoch)&&item.isConnected,isBusy:()=>busy,render:()=>{
         const edit=el('form','pdi-perf-form'),wasted=field(edit,'M² desperdiçados','text',`waste-${row.id}`,row.m2_wasted===null||row.m2_wasted===undefined?'':String(row.m2_wasted).replace('.',','));wasted.inputMode='decimal';wasted.required=true;wasted.maxLength=13;
@@ -340,7 +365,6 @@ O lançamento do dia foi concluído. Para correções, procure a supervisão.`))
       if(!row.pcp_id||!(context.pcps||[]).some(person=>person.id===row.pcp_id))throw new Error('Selecione um PCP do seu acesso.');
       const date=String(row.work_date||''),timestamp=Date.parse(date+'T00:00:00Z');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==date||date>context.today)throw new Error('Informe uma data válida até hoje.');
-      if(row.m2_analyzed!==null&&row.m2_analyzed!==undefined&&areaUnits(amount)+areaUnits(row.m2_saved??'0')>areaUnits(row.m2_analyzed))throw new Error('Desperdício mais m² salvos não podem superar os analisados.');
       if(correction&&(!Number.isInteger(row.waste_revision)||row.waste_revision<1))throw new Error('A revisão do desperdício não está disponível. Atualize a tela antes de corrigir.');
       if(reason.length>300||(correction&&reason.length<10))throw new Error(correction?'Justifique a correção em 10 a 300 caracteres.':'A observação deve ter até 300 caracteres.');
     }catch(error){status(message(error),true);return;}
@@ -361,52 +385,72 @@ O lançamento do dia foi concluído. Para correções, procure a supervisão.`))
     n.append(prev, el('span', '', `Página ${index + 1} de ${Math.max(1, Math.ceil(total / PAGE))}`), next); return n;
   }
   function record(row) {
-    const analyzed=row.m2_analyzed,wasted=recordWaste.get(row.id); 
+    const analyzed=row.m2_analyzed, service=row.entry_kind==='service';
     const n = el('article', 'pdi-perf-record');
-    n.append(el('h3', '', `${day(row.work_date)} · ${row.pcp_name_snapshot}`), el('strong', 'pdi-perf-result', `${fmt(row.m2_saved)} m²`),
-      el('p','pdi-perf-muted',`Analisado: ${areaValue(analyzed)} · Desperdício: ${areaValue(wasted)} · Aproveitamento: ${analyzed>0&&wasted!==null&&wasted!==undefined?percent((Number(analyzed)-Number(wasted))/Number(analyzed)*100):'—'}`),
-      el('p', 'pdi-perf-orders', `Pedidos: ${row.order_numbers.join(', ') || 'Nenhum'}`), el('p', 'pdi-perf-muted', `Última atualização: ${time(row.updated_at)} · revisão ${row.revision}`));
+    n.append(el('h3', '', `${day(row.work_date)} · ${row.pcp_name_snapshot}`),el('span','pdi-perf-access-badge',service?'Atendimento':'Registro diário anterior'),el('strong', 'pdi-perf-result', `Salvo: ${fmt(row.m2_saved)} m²`),
+      el('p','pdi-perf-muted',`Analisado: ${areaValue(analyzed)} · Desperdício e aproveitamento apurados no total diário.`),
+      el('p', 'pdi-perf-orders', `${service?'Pedido analisado':'Pedidos'}: ${(row.order_numbers||[]).join(', ') || 'Nenhum'}`));
+    if(service)n.append(el('p','pdi-perf-seller',`Vendedor: ${row.seller_name_snapshot || 'Não informado'}`));
+    n.append(el('p', 'pdi-perf-muted', `Última atualização: ${time(row.updated_at)} · revisão ${row.revision}`));
     if (context.can_correct) window.CDEManagement.editor({host:n,alive:()=>!!user&&n.isConnected,isBusy:()=>busy,render:()=>{
       if (busy || cashController?.isBusy()) return;
       root.querySelectorAll('.pdi-perf-edit-form').forEach(f => f.remove()); editId = row.id;
       const form = el('form', 'pdi-perf-form pdi-perf-edit-form');
-      const m2 = field(form, 'M² Salvo Dia — corrigido', 'text', 'edit-m2', String(row.m2_saved).replace('.', ',')); m2.inputMode = 'decimal'; m2.required = true; m2.maxLength = 13;
+      const m2 = field(form, service?'M² salvos neste atendimento — corrigidos':'M² salvos no dia — corrigidos', 'text', 'edit-m2', String(row.m2_saved).replace('.', ',')); m2.inputMode = 'decimal'; m2.required = true; m2.maxLength = 13;
       const analyzedInput=field(form,'M² Analisado — corrigido','text','edit-analyzed',row.m2_analyzed===null?'':String(row.m2_analyzed).replace('.',','));analyzedInput.required=true;analyzedInput.inputMode='decimal';analyzedInput.maxLength=13;
-      const orders = field(form, 'Pedidos para auditoria — corrigidos', 'textarea', 'edit-orders', row.order_numbers.join(', ')); orders.maxLength = 4400;
+      const orders = field(form, service?'Número do pedido analisado — corrigido':'Pedidos para auditoria — corrigidos', service?'text':'textarea', service?'edit-order':'edit-orders', (row.order_numbers||[]).join(', ')); orders.maxLength = service?20:4400;
+      if(service){orders.required=true;orders.inputMode='numeric';orders.pattern='[0-9]{1,20}';}
+      const seller=service?sellerField(form,'edit-seller',row.seller_id,row.seller_name_snapshot):null;
       const reason = field(form, 'Justificativa da correção (10 a 300 caracteres)', 'textarea', 'edit-reason'); reason.required = true; reason.minLength = 10; reason.maxLength = 300;
       const save = el('button', '', 'Salvar correção'); save.type = 'submit';
       const cancel = button('Cancelar', () => { if (!busy) { const details=form.closest('details.record-adjustments');if(details){details.open=false;details.querySelector('summary')?.focus();}form.remove(); editId = null; } }, true); form.append(save, cancel);
-      form.addEventListener('submit', event => { event.preventDefault(); updateEntry(row, m2.value, orders.value, reason.value,analyzedInput.value); });recordAdjustments?.({host:form,id:row.id,entity:'daily',inside:true});return form;
+      form.addEventListener('submit', event => { event.preventDefault(); updateEntry(row, m2.value, orders.value, reason.value,analyzedInput.value,seller?.value); });recordAdjustments?.({host:form,id:row.id,entity:'daily',inside:true});return form;
     }});
-    if(!context.can_correct)recordAdjustments?.({host:n,id:row.id,entity:'daily'});if(recordWasteIds.has(row.id))recordAdjustments?.({host:n,id:recordWasteIds.get(row.id),entity:'waste',label:'Ajustes do desperdício',deleteLabel:'Excluir desperdício'});return n;
+    if(!context.can_correct)recordAdjustments?.({host:n,id:row.id,entity:'daily'});return n;
   }
-  async function createEntry(rawM2, rawOrders,rawAnalyzed) {
+  async function createEntry(rawM2, rawOrders,rawAnalyzed,sellerId) {
     if (busy || cashController?.isBusy()) return;
     let m2, orders,analyzed;
-    try { m2 = parseM2(rawM2);analyzed=parseM2(rawAnalyzed);if(Number(m2)>Number(analyzed))throw new Error('Salvo não pode superar analisado.');if(ownWasteToday?.m2_wasted!==null&&ownWasteToday?.m2_wasted!==undefined&&areaUnits(m2)+areaUnits(ownWasteToday.m2_wasted)>areaUnits(analyzed))throw new Error('Salvo mais o desperdício já informado não podem superar o analisado.'); orders = parseOrders(rawOrders, Number(m2)||Number(analyzed)); } catch (error) { status(message(error), true); return; }
+    try { m2 = parseM2(rawM2);analyzed=parseM2(rawAnalyzed);if(areaUnits(m2)>areaUnits(analyzed))throw new Error('Salvo não pode superar analisado.');orders=parseOrder(rawOrders);if(!(context.sellers||[]).some(seller=>seller.id===sellerId))throw new Error('Selecione um Consultor de Vendas cadastrado.'); } catch (error) { status(message(error), true); return; }
     const e = epoch; lock(true);
     try {
       // Revalida o dia no servidor: não reutiliza a data de uma aba aberta ontem.
       const check = await db.rpc('pdi_desempenho_context'); if (!current(e)) return;
       if (check.error) throw check.error;
       if (check.data.today !== context.today) { await refresh('O dia mudou. Confira os dados e envie o lançamento novamente.'); return; }
-      const result = await db.from('pdi_pcp_daily').insert({ pcp_id: user.id, work_date: context.today, m2_saved: m2,m2_analyzed:analyzed, order_numbers: orders });
-      if (!current(e)) return; if (result.error) throw result.error;
-      await refresh('Resultado registrado com sucesso.');
+      const payload={id:entryDraft,pcp_id:user.id,work_date:context.today,m2_saved:m2,m2_analyzed:analyzed,order_numbers:orders,seller_id:sellerId,entry_kind:'service'};
+      const result = await db.from('pdi_pcp_daily').insert(payload);
+      if (!current(e)) return;
+      if (result.error) {
+        if(result.error.code!=='23505')throw result.error;
+        const existing=await db.from('pdi_pcp_daily').select('id,pcp_id,work_date,m2_saved,m2_analyzed,order_numbers,seller_id,entry_kind').eq('id',entryDraft).maybeSingle();
+        if(!current(e))return;
+        const saved=existing.data;
+        if(existing.error)throw existing.error;
+        if(!saved||saved.pcp_id!==payload.pcp_id)throw result.error;
+        if(saved.work_date!==payload.work_date||saved.seller_id!==payload.seller_id||saved.entry_kind!=='service'||areaUnits(saved.m2_saved)!==areaUnits(m2)||areaUnits(saved.m2_analyzed)!==areaUnits(analyzed)||JSON.stringify(saved.order_numbers)!==JSON.stringify(orders)){
+          entryDraft=crypto.randomUUID();
+          await refresh('O envio anterior já havia sido salvo. Confira os lançamentos; estes novos dados não foram registrados. O formulário está disponível para o próximo atendimento.');
+          return;
+        }
+      }
+      entryDraft=crypto.randomUUID();
+      await refresh('Atendimento registrado com sucesso. Você já pode informar o próximo pedido.');
     } catch (error) { if (current(e)) status(message(error), true); }
     finally { if (current(e)) lock(false); }
   }
-  async function updateEntry(row, rawM2, rawOrders, rawReason,rawAnalyzed) {
+  async function updateEntry(row, rawM2, rawOrders, rawReason,rawAnalyzed,sellerId) {
     if (busy || editId !== row.id) return;
     let m2, orders,analyzed; const reason = rawReason.trim();
     try {
-      m2 = parseM2(rawM2);analyzed=parseM2(rawAnalyzed);if(Number(m2)>Number(analyzed))throw new Error('Salvo não pode superar analisado.'); orders = parseOrders(rawOrders, Number(m2)||Number(analyzed));
+      m2 = parseM2(rawM2);analyzed=parseM2(rawAnalyzed);if(areaUnits(m2)>areaUnits(analyzed))throw new Error('Salvo não pode superar analisado.');orders=row.entry_kind==='service'?parseOrder(rawOrders):parseOrders(rawOrders,Number(m2)||Number(analyzed));
+      if(row.entry_kind==='service'&&sellerId!==row.seller_id&&!(context.sellers||[]).some(seller=>seller.id===sellerId))throw new Error('Selecione um Consultor de Vendas cadastrado.');
       if (reason.length < 10 || reason.length > 300) throw new Error('Informe uma justificativa de 10 a 300 caracteres.');
-      if (row.m2_analyzed!==null&&Number(analyzed)===Number(row.m2_analyzed)&&Number(m2) === Number(row.m2_saved) && JSON.stringify(orders) === JSON.stringify(row.order_numbers)) throw new Error('Não há alteração nos m² ou pedidos.');
+      if (row.m2_analyzed!==null&&Number(analyzed)===Number(row.m2_analyzed)&&Number(m2) === Number(row.m2_saved) && JSON.stringify(orders) === JSON.stringify(row.order_numbers)&&(row.entry_kind!=='service'||sellerId===row.seller_id)) throw new Error('Não há alteração nos m², pedido ou vendedor.');
     } catch (error) { status(message(error), true); return; }
     const e = epoch; lock(true);
     try {
-      const result = await db.from('pdi_pcp_daily').update({ m2_saved: m2,m2_analyzed:analyzed, order_numbers: orders, edit_reason: reason }).eq('id', row.id).eq('revision', row.revision).select('id,revision');
+      const result = await db.from('pdi_pcp_daily').update({ m2_saved: m2,m2_analyzed:analyzed, order_numbers: orders,...(row.entry_kind==='service'?{seller_id:sellerId}:{}),edit_reason: reason }).eq('id', row.id).eq('revision', row.revision).select('id,revision');
       if (!current(e)) return; if (result.error) throw result.error;
       if (!result.data?.length) { status('O registro mudou ou sua permissão foi alterada. Atualize os dados e revise a correção antes de tentar novamente.', true); return; }
       await refresh('Correção salva e registrada no log de auditoria.');
