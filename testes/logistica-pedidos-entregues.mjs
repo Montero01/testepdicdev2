@@ -1,0 +1,47 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const window={};
+vm.runInNewContext(fs.readFileSync(new URL('../assets/logistica-calculos.js',import.meta.url),'utf8'),{window,Intl,Date,BigInt,Map,Set,Error,Number,JSON});
+const C=window.CDELogisticsCalculations;
+let sequence=0;
+const row=(data={},extra={})=>({id:String(++sequence).padStart(8,'0'),kind:'movement',work_date:'2026-11-16',vehicle_id:'A',person_id:'P',data:{movement_type:'external',order_number:'000999',m2:'10',km:'2',collected_cents:'900000',spent_cents:'10000',...data},active:true,is_deleted:false,vehicle_name_snapshot:'Van A',...extra});
+const own=value=>Object.prototype.hasOwnProperty.call(value,'value_cents');
+const fields=received=>JSON.parse(JSON.stringify(received));
+let rows=[row({order_number:'0001',order_value_cents:12345}),row({order_number:'0002',order_value_cents:'0'}),row({order_number:'0003'}),row({order_value_cents:null}),row({movement_type:'internal',order_value_cents:990000}),row({order_value_cents:880000},{active:false}),row({order_value_cents:770000},{is_deleted:true}),row({order_value_cents:660000},{kind:'replacement'}),row({order_value_cents:550000},{kind:'fuel'})];
+let d=C.aggregate(rows).delivered_orders;
+assert(d,'Aggregate exposes delivered-order indicator');assert.deepEqual(fields(d),{count:4,delivery_count:4,unidentified_delivery_count:0,informed_count:2,missing_count:2,value_cents:'12345'},'Only active external movements participate, fee and maintenance values are excluded');
+assert.deepEqual(fields(C.aggregate(rows,{p_cancelled:true}).delivered_orders),fields(d),'Delivered KPI always excludes cancelled movements');
+assert.deepEqual(fields(C.aggregate([]).delivered_orders),{count:0,delivery_count:0,unidentified_delivery_count:0,informed_count:0,missing_count:0,value_cents:'0'},'No deliveries is zero');
+d=C.aggregate([row(),row({order_value_cents:null})]).delivered_orders;assert.equal(d.count,2);assert.equal(d.missing_count,2);assert(own(d));assert.equal(d.value_cents,null,'Existing deliveries with all prices absent stay unknown');
+d=C.aggregate([row({order_value_cents:0})]).delivered_orders;assert.equal(d.value_cents,'0');assert.equal(d.informed_count,1);assert.equal(d.missing_count,0,'An explicit zero is reported data');
+
+// A delivery may contain several orders; canonical orders override stale legacy flat fields.
+let canonical=row({order_number:'999999',order_value_cents:'999999',orders:[{order_number:'0001',invoice_number:'001',order_value_cents:12345},{order_number:'0002',order_value_cents:0},{order_number:'0003'}]});
+d=C.aggregate([canonical]).delivered_orders;assert.deepEqual(fields(d),{count:3,delivery_count:1,unidentified_delivery_count:0,informed_count:2,missing_count:1,value_cents:'12345'},'Three orders in one delivery count individually and do not double-count legacy data');
+d=C.aggregate([canonical,row({order_number:'0004',order_value_cents:'100'})]).delivered_orders;assert.equal(d.count,4);assert.equal(d.delivery_count,2);assert.equal(d.value_cents,'12445','Canonical and legacy single-order records coexist');
+const unknown=row({});delete unknown.data.order_number;d=C.aggregate([unknown]).delivered_orders;assert.equal(d.count,0);assert.equal(d.delivery_count,1);assert.equal(d.unidentified_delivery_count,1);assert.equal(d.missing_count,1);assert.equal(d.value_cents,null,'Unidentified old delivery does not become a fictitious order');
+unknown.data.order_value_cents=500;d=C.aggregate([unknown]).delivered_orders;assert.equal(d.count,0);assert.equal(d.value_cents,'500','An old unnumbered delivery can retain its known value without inventing an order');
+
+// Delivery events can share an order: the indicator follows each saved movement and its informed value.
+d=C.aggregate([row({order_number:'0001',order_value_cents:'100'}),row({order_number:'0001',order_value_cents:'200'})]).delivered_orders;assert.equal(d.count,2);assert.equal(d.value_cents,'300','No undocumented deduplication by order is applied');
+
+rows=[row({order_value_cents:100},{vehicle_id:'A',person_id:'P',work_date:'2026-11-15'}),row({order_value_cents:200},{vehicle_id:'A',person_id:'Q',work_date:'2026-11-15'}),row({order_value_cents:300},{vehicle_id:'B',person_id:'P',work_date:'2026-11-15'}),row({order_value_cents:400},{vehicle_id:'A',person_id:'P',work_date:'2026-11-14'}),row({order_value_cents:500},{vehicle_id:'A',person_id:'P',work_date:'2026-11-17'})];
+d=C.aggregate(rows,{p_start:'2026-11-15',p_end:'2026-11-16',p_vehicle:'A',p_person:'P'}).delivered_orders;assert.equal(d.count,1);assert.equal(d.value_cents,'100','Date, vehicle and collaborator filters combine correctly');
+
+// SELECT-backed additional aggregation reads every page, and the monthly cost query does not leak into delivery totals.
+rows=Array.from({length:650},()=>row({order_value_cents:'12345678901'}));rows.push(row({order_value_cents:'1'},{person_id:'Q'}),row({order_value_cents:'2'},{vehicle_id:'B'}),row({order_value_cents:'3'},{work_date:'2026-11-01'}),row({order_value_cents:'4'},{active:false}),row({order_value_cents:'5'},{is_deleted:true}));
+const calls=[];
+const db={from(table){assert.equal(table,'pdi_logistics_records');const filters=[];let start=0,end=499;const meta={filters:[],range:null};const q={select(columns){assert(columns.includes('data'));return q;},eq(key,value){filters.push(r=>r[key]===value);meta.filters.push([key,value]);return q;},in(key,values){filters.push(r=>values.includes(r[key]));return q;},gte(key,value){filters.push(r=>r[key]>=value);meta.filters.push([key,'gte',value]);return q;},lte(key,value){filters.push(r=>r[key]<=value);meta.filters.push([key,'lte',value]);return q;},order(){return q;},range(a,b){start=a;end=b;meta.range=[a,b];return q;},then(resolve,reject){calls.push(meta);return Promise.resolve({data:rows.filter(r=>filters.every(f=>f(r))).sort((a,b)=>a.id.localeCompare(b.id)).slice(start,end+1)}).then(resolve,reject);}};return q;}};
+d=await C.additional(db,{start:'2026-11-16',end:'2026-11-16',vehicle:'A',person:'P'});assert.deepEqual(fields(d.delivered_orders),{count:650,delivery_count:650,unidentified_delivery_count:0,informed_count:650,missing_count:0,value_cents:(650n*12345678901n).toString()},'The entire selected period is summed in exact integer cents');assert(calls.some(c=>c.range[0]===500),'More than 500 movements loads a second page');assert(calls.every(c=>c.filters.some(([k,v])=>k==='active'&&v===true)&&c.filters.some(([k,v])=>k==='is_deleted'&&v===false)),'Both reads explicitly exclude cancelled/deleted records');
+
+// Full module integration: the new card takes the old budget position and survives opening the fuel panel.
+const {boot}=await import('./interface.mjs');
+const uid=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
+let t=boot(1);t.controls.tables.pdi_logistics_records=[row({orders:[{order_number:'0001',order_value_cents:123456},{order_number:'0003',order_value_cents:0}]},{vehicle_id:uid(800),person_id:uid(700)}),row({order_number:'0002'},{vehicle_id:uid(800),person_id:uid(700)})];t.controls.rpc.pdi_fuel_month=async args=>({data:{month:args.p_month,budget_id:null,budget_source_month:'2026-10-01',budget_inherited:true,budget_cents:'100000',spent_cents:'30000',balance_cents:'70000',used_percent:'30',available_percent:'70',projected_spent_cents:'50000',projected_balance_cents:'50000',elapsed_days:16,month_days:30,external_count:2,external_m2:'20',external_km:'4',external_vehicles:[]}});await t.login();await t.M.navigate('logistics');await t.flush();
+let card=t.q('.stats-grid .stat-card');assert(card.textContent.includes('R$ movimentados em entregas'),'Delivery value occupies first KPI');const countCard=[...t.document.querySelectorAll('.stat-card')].find(c=>c.querySelector('.stat-label')?.textContent==='Pedidos entregues');assert.equal(countCard?.querySelector('.stat-value')?.textContent,'3','Order count has its own KPI independently of the two delivery movements');assert(card.textContent.replaceAll('\u00a0',' ').includes('R$ 1.234,56'),'KPI uses order value, not revenue from delivery fees');assert(![...t.document.querySelectorAll('.stat-card')].some(c=>c.textContent.includes('Orçamento de Combustível')),'Old budget KPI is removed');const before=card.textContent;assert(card.querySelector('.stat-hint').textContent.includes('1 registro(s) sem valor informado')&&card.querySelector('.stat-hint').textContent.includes('Total parcial'),'Partial-base hint identifies exactly one missing amount');
+const fuel=t.q('.fuel-month-panel');assert(fuel,'Fuel budget panel is retained below');fuel.open=true;fuel.dispatchEvent(new t.window.Event('toggle'));await t.flush();card=t.q('.stats-grid .stat-card');assert.equal(card.textContent,before,'Fuel budget callback does not overwrite the new KPI');assert(fuel.textContent.replaceAll('\u00a0',' ').includes('R$ 700,00'),'Budget balance remains visible in its panel');
+
+t=boot(1);t.controls.tables.pdi_logistics_records=[row({order_number:'0001'},{vehicle_id:uid(800),person_id:uid(700)})];await t.login();await t.M.navigate('logistics');await t.flush();card=t.q('.stats-grid .stat-card');assert(card.textContent.includes('R$ movimentados em entregas'));assert(!card.querySelector('.stat-value').textContent.includes('R$ 0,00'),'All missing order amounts do not become zero in the UI');
+console.log('Pedidos entregues PASS: soma de valores dos pedidos, filtros combinados, ausência/zero/parcial, eventos, paginação integral, card e painel de orçamento preservado.');

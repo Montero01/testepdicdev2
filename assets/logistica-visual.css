@@ -28,3 +28,12 @@
 .logistics .fuel-month-controls>.button{align-self:end;justify-self:start}
 @media(max-width:600px){.logistics .fuel-month-controls{grid-template-columns:minmax(0,1fr)}.logistics .fuel-month-field{width:100%;max-width:280px}}
 .logistics .fuel-vehicle-grid{margin-top:20px}.logistics .fuel-vehicle-card h3{margin:0;font-size:.85rem;font-weight:650;color:var(--text)}.logistics .fuel-balance-card .stat-value{font-size:clamp(1.1rem,1.6vw,1.45rem)}.logistics .fuel-balance-card.fuel-risk .stat-value{color:var(--danger)}.logistics .fuel-vehicle-card .stat-hint,.logistics .fuel-balance-card .stat-hint{margin:0}
+
+.logistics .log-orders{grid-column:1/-1;min-width:0;margin:0;padding:16px;border:1px solid var(--line);border-radius:10px}
+.logistics .log-orders>legend{padding:0 6px;font-weight:650;font-size:.9rem;color:var(--text)}
+.logistics .log-order-row{min-width:0;padding:14px 0;border-top:1px solid var(--line)}
+.logistics .log-order-row:first-child{border-top:0;padding-top:0}
+.logistics .log-order-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.logistics .log-order-heading h3{margin:0}
+.logistics .log-order-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.logistics .log-order-fields{grid-template-columns:minmax(0,1fr)}.logistics .log-orders{padding:12px}}
