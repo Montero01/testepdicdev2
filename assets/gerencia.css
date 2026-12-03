@@ -1,0 +1,50 @@
+/* Gerência: mesmos controles e superfícies dos módulos de desempenho. */
+.management-panel{min-width:0;color:var(--text)}
+.management-panel .view-heading .muted{margin:0}
+.management-panel .management-status{margin:0 0 18px;line-height:1.6;overflow-wrap:anywhere}
+.management-panel .management-status:empty{display:none}
+.management-panel .management-file-meta{display:flex;flex-direction:column;gap:7px;margin-bottom:18px;min-width:0}
+.management-panel .management-file-meta strong{overflow-wrap:anywhere}
+.management-panel .management-file-meta .muted{font-size:.85rem}
+.management-panel .management-file-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:end}
+.management-panel input[type=file]{background:var(--surface);padding:8px;min-height:46px;font-size:.85rem}
+.management-panel input[type=file]::file-selector-button{border:0;border-radius:7px;background:var(--sidebar);color:white;padding:8px 12px;margin-right:12px;font:inherit;cursor:pointer}
+.management-panel .management-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.management-panel .management-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end}
+.management-panel .management-filter-grid>.button{justify-self:start}
+.management-panel .management-quick-filters{margin-top:16px}
+.management-panel .management-local{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border:1px solid var(--line);border-left:3px solid var(--orange);border-radius:10px;padding:14px 16px;background:var(--surface);margin-bottom:22px;line-height:1.6}
+.management-panel .management-local span{flex:1 1 260px;color:var(--muted);font-size:.9rem}
+.management-panel .management-upload-preview{border-left:3px solid var(--orange)}
+.management-panel .management-upload-preview .stats-grid{margin-bottom:18px}
+.management-panel .management-upload-preview .stat-value{font-size:clamp(1rem,1.5vw,1.4rem)}
+.management-panel .management-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.management-panel .management-metrics .stat-card:last-child .stat-value{font-size:1.15rem}
+.management-panel .management-reference-note{margin:-8px 0 22px;font-size:.9rem;line-height:1.6}
+.management-panel .management-month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.management-panel .management-month-grid .stat-card{min-height:165px}
+.management-panel .management-month-grid .button{align-self:flex-start;min-height:36px;padding:7px 12px;font-size:.8rem}
+.management-panel .management-rankings{margin-top:22px}
+.management-panel .management-rankings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:18px 0}
+.management-panel .management-ranking-list{margin:0;padding-left:25px}
+.management-panel .management-ranking-list li{padding:12px 0;border-bottom:1px solid var(--line);line-height:1.5;font-size:.9rem}
+.management-panel .management-ranking-list li>div{display:flex;flex-direction:column;gap:4px;margin-bottom:5px;min-width:0}
+.management-panel .management-ranking-list strong{overflow-wrap:anywhere}
+.management-panel .management-ranking-list .muted{font-size:.8rem}
+.management-panel .management-table-scroll{width:100%;max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:620px}
+.management-panel .management-table{border-collapse:collapse;width:100%;min-width:1180px;font-size:.875rem;line-height:1.45}
+.management-panel .management-table th,.management-panel .management-table td{text-align:left;vertical-align:top;padding:12px;border-bottom:1px solid var(--line);overflow-wrap:normal;word-break:normal;white-space:normal}
+.management-panel .management-table th{position:sticky;top:0;background:var(--surface-alt);color:var(--muted);font-size:.8rem;font-weight:650;z-index:1}
+.management-panel .management-table th:nth-child(1),.management-panel .management-table td:nth-child(1){min-width:135px;white-space:nowrap}
+.management-panel .management-table th:nth-child(2),.management-panel .management-table td:nth-child(2){min-width:150px}
+.management-panel .management-table th:nth-child(3),.management-panel .management-table td:nth-child(3){min-width:230px;max-width:290px}
+.management-panel .management-table td:nth-child(4){white-space:nowrap}
+.management-panel .management-table td:nth-child(n+5):nth-child(-n+7){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:130px}
+.management-panel .management-table th:nth-child(8),.management-panel .management-table td:nth-child(8){min-width:235px;max-width:290px}
+.management-panel .management-table th:nth-child(9),.management-panel .management-table td:nth-child(9){min-width:180px}
+.management-panel .audit-pager{margin-top:18px}
+.management-panel .management-warnings{margin-top:20px}
+.management-panel .management-warnings ul{padding-left:20px;line-height:1.6;color:var(--muted);font-size:.9rem}
+@media(max-width:1100px){.management-panel .management-filter-grid,.management-panel .management-month-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.management-panel .management-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.management-panel .management-file-controls,.management-panel .management-rankings-grid{grid-template-columns:minmax(0,1fr)}.management-panel .management-file-controls>.button{justify-self:start}.management-panel .management-rankings-grid{gap:20px}.management-panel .management-quick-filters .button{flex:1 1 140px}}
+@media(max-width:480px){.management-panel .management-filter-grid,.management-panel .management-month-grid,.management-panel .management-metrics{grid-template-columns:minmax(0,1fr)}.management-panel .management-actions>.button{flex:1 1 140px}.management-panel .audit-pager span{flex-basis:100%;text-align:center;order:-1}}

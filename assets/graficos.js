@@ -171,5 +171,15 @@
   return section;
  }
 
- window.CDECharts=Object.freeze({sales,pcp,cash,logistics,stock,organize,erika,math:Object.freeze({regression,erikaData,erikaFinanceData,erikaStockData})});
+
+ function management(host,analysis,caption){
+  const amountRows=rows=>(rows||[]).map(r=>({label:r.name||r.month,value:r.netCents}));
+  return charts(host,{key:'management_cards',caption,panels:[
+   {type:'bar',title:'Maiores recebimentos previstos',metrics:[{key:'customers',label:'Por cliente · líquido',format:money,rows:amountRows(analysis.topCustomers)},{key:'orders',label:'Por pedido · líquido',format:money,rows:amountRows(analysis.topOrders)},{key:'months',label:'Por mês · líquido',format:money,rows:(analysis.monthly||[]).map(r=>({label:r.month.slice(5,7)+'/'+r.month.slice(0,4),value:r.netCents}))}],note:'Valores previstos nas parcelas do período selecionado.'},
+   {type:'pie',title:'Participação na previsão',metrics:[{key:'cards',label:'Por cartão · líquido',format:money,rows:amountRows(analysis.cards)},{key:'banks',label:'Por banco / conta · líquido',format:money,rows:amountRows(analysis.banks)}]},
+   {type:'line',title:'Calendário de recebimentos previstos',metrics:[{key:'net',label:'Líquido por data prevista',format:money,rows:(analysis.daily||[]).map(r=>({date:r.date,value:r.netCents}))},{key:'gross',label:'Bruto por data prevista',format:money,rows:(analysis.daily||[]).map(r=>({date:r.date,value:r.grossCents}))},{key:'fees',label:'Taxas por data prevista',format:money,rows:(analysis.daily||[]).map(r=>({date:r.date,value:r.feeCents}))}],note:'As datas são previstas na planilha. A tendência resume a distribuição dos valores, sem confirmar pagamentos.'},
+   {type:'scatter',title:'Quantidade de parcelas × valor previsto',metrics:[{key:'customers',label:'Comparativo por cliente',xLabel:'Parcelas',yLabel:'Líquido previsto',xFormat:num,yFormat:money,rows:(analysis.topCustomers||[]).map(r=>({label:r.name,x:r.installments,y:r.netCents}))}],note:'Cada ponto representa um cliente no recorte selecionado.'}
+  ]});
+ }
+ window.CDECharts=Object.freeze({sales,pcp,cash,logistics,stock,organize,erika,management,math:Object.freeze({regression,erikaData,erikaFinanceData,erikaStockData})});
 })();
