@@ -78,18 +78,27 @@
       throw failure('UPLOAD_FAILED', 'Não foi possível reservar o envio da planilha.');
     let uploadError = null;
     try {
-      const result = await db.storage.from(BUCKET).upload(PATH, file, {
-        upsert: true, cacheControl: '0',
-        contentType: /\.xlsx$/i.test(file.name) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.ms-excel',
-        metadata: { original_name: file.name, file_size: file.size, sha256: hash,
-          uploaded_by: identity.data.user.id, upload_token: lease.token }
-      });
+      // O Storage lê os campos multipart antes da primeira parte de arquivo.
+      // Neste SDK, options.metadata com um Blob é anexado depois do arquivo.
+      // Montar o formulário explicitamente também preserva nomes em UTF-8.
+      const body = new FormData();
+      const mime = /\.xlsx$/i.test(file.name) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/vnd.ms-excel';
+      body.append('cacheControl', '0');
+      body.append('metadata', JSON.stringify({ original_name: file.name, file_size: file.size, sha256: hash,
+        uploaded_by: identity.data.user.id, upload_token: lease.token }));
+      body.append('file', new Blob([await file.arrayBuffer()], { type: mime }), file.name);
+      const result = await db.storage.from(BUCKET).upload(PATH, body, { upsert: true, cacheControl: '0' });
       if (result.error) uploadError = result.error;
     } catch (error) { uploadError = error; }
     // Não remove o original. Uma resposta de rede perdida pode ter confirmado
     // o envio no Storage; o servidor verifica o token antes de declarar falha.
     const finished = await rpc(db, 'pdi_management_upload_finish', { p_token: lease.token, p_succeeded: !uploadError });
-    if (!finished?.saved) throw translate(uploadError || failure('UPLOAD_FAILED', 'O envio da planilha não foi confirmado.'));
+    if (!finished?.saved) {
+      // Uma recusa do arquivo não significa revogação do acesso ao painel.
+      // Só limpa o painel quando o contexto autenticado confirmar a revogação.
+      const current = await context(db); authorize(current);
+      throw failure('UPLOAD_FAILED', 'Não foi possível salvar a planilha. Sua prévia continua disponível; atualize os dados e tente novamente.', uploadError);
+    }
     if (finished.file?.sha256 !== hash || finished.file?.size !== file.size)
       throw failure('CONFLICT', 'Outra planilha foi atualizada durante o envio. Atualize os dados para consultar o arquivo atual.');
     return finished.file;
