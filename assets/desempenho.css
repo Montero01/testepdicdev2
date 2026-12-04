@@ -187,7 +187,7 @@
 @media(prefers-reduced-motion:reduce) { .pdi-perf *, .pdi-perf-menu { transition:none !important; } }
 
 /* PCP: detalhamento dos vendedores conserva os tokens dos temas e rolagem local. */
-.pcp-sellers{min-width:0;margin-block:1.5rem;padding-block:1.25rem;border-block:1px solid var(--border)}
+.pcp-sellers{min-width:0}
 .pcp-seller-table-scroll{max-width:100%;overflow-x:auto;margin-block:.75rem;overscroll-behavior-inline:contain}
 .pcp-seller-table{width:100%;min-width:760px;border-collapse:collapse;text-align:left}
 .pcp-seller-table th,.pcp-seller-table td{padding:.65rem .75rem;border-bottom:1px solid var(--border);vertical-align:top;white-space:nowrap}

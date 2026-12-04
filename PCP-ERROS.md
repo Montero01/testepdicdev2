@@ -21,7 +21,7 @@ Na verificação de implantação não havia grupos de duplicatas ativas pela ch
 
 ## Visão geral
 
-O mesmo recorte de datas e PCP dos indicadores originais alimenta:
+O desempenho dos PCPs aparece primeiro. Logo abaixo, um bloco **Desempenho comercial de vendas · análises e erros**, recolhido por padrão, reúne o relatório dos vendedores. O mesmo recorte de datas e PCP dos indicadores originais alimenta:
 
 - Vendedores mais repetidos por quantidade de atendimentos; quantidade de pedidos distintos também é informada.
 - Rankings de erros por quantidade e por m² salvos, de m² analisados e de m² salvos.
