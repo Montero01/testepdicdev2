@@ -4,12 +4,28 @@ Cada atendimento mantém pedido, vendedor, PCP, data, m² analisados e m² salvo
 
 ## Registro e classificação
 
-- O formulário pede o resultado da análise: Sem erro identificado, Metragem/Medida, Cor, Espessura ou Outros.
+- O formulário permite **Não atribuído**, mantém **Sem erro identificado** e oferece as nove categorias detalhadas abaixo.
 - A descrição é opcional, até 1.000 caracteres. Ela documenta o que havia e o que foi corrigido.
-- Cada atendimento com uma das quatro categorias conta como **um erro**. A classificação não presume vários erros no mesmo atendimento.
+- Cada atendimento com uma das nove categorias conta como **um erro**. A classificação não presume vários erros no mesmo atendimento.
 - **Erros em m² = soma dos m² salvos nos atendimentos com erro selecionado**, conforme definição do Gabriel. Não representa uma nova medição da área defeituosa.
 - Registros anteriores continuam sem classificação (`NULL`); não são convertidos automaticamente em erro nem em “Sem erro”. Aplicações antigas também podem transmitir `NULL` durante a transição.
 - Os registros diários históricos agrupados, sem vendedor individual, permanecem nos indicadores originais do PCP e fora dos rankings de vendedores.
+
+## Categorias detalhadas — 09/12/2026
+
+1. Anexo Faltando Informações
+2. Anexo Ilegível
+3. Cor Errada
+4. Espessura Errada
+5. Faltando Anexo
+6. Faltando Beneficiamento
+7. Medidas Incorretas
+8. Projeto Errado (Digitação Comercial)
+9. Projeto Existente no Sistema e Não Atribuído
+
+A pedido do Gabriel, os registros existentes foram deixados como **Não atribuído** (`error_type = NULL`). A migração `sql/pcp_categorias_detalhadas.sql` redefiniu 21 classificações preenchidas e registrou o valor anterior no log com a justificativa da solicitação. Os 206 registros existentes mantiveram seus dados operacionais, descrições e estado de exclusão. A migração confere isso antes de concluir; não deve ser reaplicada para evitar desfazer classificações futuras.
+
+Os rankings de atendimentos e áreas continuam disponíveis. Os rankings de erros passam a considerar apenas os atendimentos reclassificados em uma das nove categorias. Não atribuído e Sem erro identificado não contam como erro. A categoria “Projeto Existente no Sistema e Não Atribuído” é um erro específico de projeto; difere do estado “Não atribuído” da classificação.
 
 ## Duplicidade e mérito
 
@@ -30,7 +46,7 @@ O desempenho dos PCPs aparece primeiro. Logo abaixo, um bloco **Desempenho comer
 - Relação diária por vendedor e médias por vendedor: total ÷ dias distintos com atendimento do vendedor no recorte. Dias sem análise não entram no divisor.
 - Quatro gráficos expansíveis usando o motor e os temas existentes: barras, pizza por tipo de erro, evolução com tendência e dispersão.
 
-Áreas são somadas por atendimento. Quando um pedido tiver análises distintas legítimas, elas participam separadamente; o número de pedidos distintos não é a quantidade de atendimentos. Atendimentos sem classificação são apresentados como pendentes de classificação e não entram na contagem de erros.
+Áreas são somadas por atendimento. Quando um pedido tiver análises distintas legítimas, elas participam separadamente; o número de pedidos distintos não é a quantidade de atendimentos. Atendimentos sem classificação são apresentados como Não atribuído e não entram na contagem de erros.
 
 ## Acesso e auditoria
 

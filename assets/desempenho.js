@@ -83,20 +83,20 @@
     }
     select.value = value; wrap.append(label, select); form.append(wrap); return select;
   }
-  const errorTypes = Object.freeze({none:'Sem erro identificado',measurement:'Metragem/Medida',color:'Cor',thickness:'Espessura',other:'Outros'});
-  const errorLabel = value => errorTypes[value] || 'Não classificado';
+  const errorTypes = Object.freeze({none:'Sem erro identificado','attachment_missing_info':'Anexo Faltando Informações','attachment_illegible':'Anexo Ilegível','color_wrong':'Cor Errada','thickness_wrong':'Espessura Errada','attachment_missing':'Faltando Anexo','finishing_missing':'Faltando Beneficiamento','incorrect_dimensions':'Medidas Incorretas','commercial_project_typo':'Projeto Errado (Digitação Comercial)','existing_project_unassigned':'Projeto Existente no Sistema e Não Atribuído'});
+  const errorLabel = value => errorTypes[value] || 'Não atribuído';
   function errorFields(form,prefix,row={}) {
     const wrap=el('div','pdi-perf-field'),label=el('label','','Erro identificado'),select=el('select');
-    select.id=`pdi-perf-${prefix}-error`;select.name=`${prefix}-error`;select.required=true;label.htmlFor=select.id;
-    const empty=el('option','',row.id?'Não classificado · registro anterior':'Selecione o resultado da análise');empty.value='';select.append(empty);
+    select.id=`pdi-perf-${prefix}-error`;select.name=`${prefix}-error`;select.required=false;label.htmlFor=select.id;
+    const empty=el('option','','Não atribuído');empty.value='';select.append(empty);
     for(const[value,text]of Object.entries(errorTypes)){const option=el('option','',text);option.value=value;select.append(option);}
     select.value=row.error_type||'';wrap.append(label,select);form.append(wrap);
     const description=field(form,'Descrição da análise ou correção (opcional)','textarea',`${prefix}-description`,row.error_description||'');description.maxLength=1000;description.rows=3;description.placeholder='Descreva o que foi identificado e o que foi corrigido.';
     return {select,description};
   }
-  function errorValues(type,raw,{allowUnknown=false}={}) {
+  function errorValues(type,raw) {
     const description=String(raw||'').trim();
-    if((!allowUnknown||type)&&!Object.hasOwn(errorTypes,type))throw new Error('Selecione o resultado da análise no campo Erro identificado.');
+    if(type&&!Object.hasOwn(errorTypes,type))throw new Error('Selecione o resultado da análise no campo Erro identificado.');
     if(description.length>1000)throw new Error('A descrição deve ter até 1.000 caracteres.');
     return {error_type:type||null,error_description:description||null};
   }
@@ -339,20 +339,20 @@
     const summary=data.summary||{},metrics=el('dl','pdi-perf-metrics');
     for(const[label,value]of[['Atendimentos analisados',fmt(summary.reviews||0)],['Erros identificados',fmt(summary.error_count||0)],['M² salvos em atendimentos com erro',areaValue(summary.error_saved_m2||0)],['Dias com análise',fmt(summary.active_days||0)]]){const box=el('div','pdi-perf-metric');box.append(el('dt','',label),el('dd','',value));metrics.append(box);}section.append(metrics);
     section.append(el('p','pdi-perf-muted','Cada atendimento com erro selecionado conta como um erro. A área de erros corresponde aos m² salvos nesses atendimentos. Mais análises não significa, por si só, mais erros.'));
-    if(summary.unclassified_count||summary.legacy_count)section.append(el('p','pdi-perf-muted',`${fmt(summary.unclassified_count||0)} atendimento(s) sem classificação de erro. ${fmt(summary.legacy_count||0)} registro(s) diário(s) anterior(es) sem vínculo individual com vendedor. Não entram como erros identificados.`));
+    if(summary.unclassified_count||summary.legacy_count)section.append(el('p','pdi-perf-muted',`${fmt(summary.unclassified_count||0)} atendimento(s) não atribuído(s). ${fmt(summary.legacy_count||0)} registro(s) diário(s) anterior(es) sem vínculo individual com vendedor. Não entram como erros identificados.`));
     window.CDECharts.pcpSellers(section,data,`${day(filters.start)} a ${day(filters.end)}`);
     const grid=el('div','pcp-ranking-grid');
     for(const[title,key,area]of[['Vendedores mais repetidos · atendimentos','reviews',false],['Mais erros · quantidade','error_count',false],['Mais erros · m² salvos','error_saved_m2',true],['Mais m² analisados','analyzed',true],['Mais m² salvos','saved',true]]){
       const box=el('details','pcp-ranking-card');box.append(el('summary','',title));const list=el('ol','pdi-perf-ranking-list');
       const rows=[...(data.ranking||[])].filter(r=>Number(r[key])>0).sort((a,b)=>Number(b[key])-Number(a[key])||a.name.localeCompare(b.name));
       if(!rows.length)box.append(el('p','pdi-perf-empty','Nenhum resultado neste período.'));
-      let place=0,last=null;for(const row of rows){if(Number(row[key])!==last)place++;last=Number(row[key]);const item=el('li','pdi-perf-rank-row'),heading=el('div','pdi-perf-rank-heading');heading.append(el('span','pdi-perf-place',`${place}º`),el('strong','pdi-perf-rank-name',row.name),el('strong','pdi-perf-rank-total',area?areaValue(row[key]):fmt(row[key])));const types=(row.main_error_types||[]).map(errorLabel);item.append(heading,el('p','pdi-perf-muted',`Principal erro: ${types.length?types.join(' / '):'Sem erro classificado'}${types.length>1?' (empate)':''} · ${fmt(row.orders)} pedido(s) distinto(s)`));list.append(item);}box.append(list);grid.append(box);
+      let place=0,last=null;for(const row of rows){if(Number(row[key])!==last)place++;last=Number(row[key]);const item=el('li','pdi-perf-rank-row'),heading=el('div','pdi-perf-rank-heading');heading.append(el('span','pdi-perf-place',`${place}º`),el('strong','pdi-perf-rank-name',row.name),el('strong','pdi-perf-rank-total',area?areaValue(row[key]):fmt(row[key])));const types=(row.main_error_types||[]).map(errorLabel);item.append(heading,el('p','pdi-perf-muted',`Principal erro: ${types.length?types.join(' / '):'Sem erro atribuído'}${types.length>1?' (empate)':''} · ${fmt(row.orders)} pedido(s) distinto(s)`));list.append(item);}box.append(list);grid.append(box);
     }section.append(grid);
     function detailsTable(title,rows,columns){const details=el('details','pcp-daily'),wrap=el('div','pcp-seller-table-scroll'),table=el('table',`pcp-seller-table${columns.length<=3?' is-compact':''}`),head=el('thead'),line=el('tr'),body=el('tbody');table.append(el('caption','sr-only',title));for(const[label]of columns){const th=el('th','',label);th.scope='col';line.append(th);}head.append(line);for(const row of rows){const tr=el('tr');for(const[,format]of columns)tr.append(el('td','',format(row)));body.append(tr);}table.append(head,body);wrap.setAttribute('tabindex','0');wrap.setAttribute('role','region');wrap.setAttribute('aria-label',title);wrap.append(table);details.append(el('summary','',title));if(rows.length)details.append(wrap);else details.append(el('p','pdi-perf-empty','Nenhum resultado neste período.'));return details;}
     section.append(detailsTable('Ranking dos tipos de erro',[...(data.errors_by_type||[])].filter(r=>Number(r.count)>0).sort((a,b)=>Number(b.count)-Number(a.count)||errorLabel(a.error_type).localeCompare(errorLabel(b.error_type))),[['Tipo de erro',r=>errorLabel(r.error_type)],['Quantidade de erros',r=>fmt(r.count)],['M² salvos nos atendimentos',r=>areaValue(r.saved_m2)]]));
-    section.append(detailsTable('Médias por vendedor · dias com análise',data.ranking||[],[['Vendedor',r=>r.name],['Dias com análise',r=>fmt(r.active_days)],['Atendimentos/dia',r=>fmt(r.avg_reviews)],['Erros/dia',r=>fmt(r.avg_errors)],['M² analisados/dia',r=>areaValue(r.avg_analyzed)],['M² salvos/dia',r=>areaValue(r.avg_saved)],['M² salvos em erros/dia',r=>areaValue(r.avg_error_saved_m2)],['Principal erro',r=>(r.main_error_types||[]).map(errorLabel).join(' / ')||'Sem erro classificado']]));
+    section.append(detailsTable('Médias por vendedor · dias com análise',data.ranking||[],[['Vendedor',r=>r.name],['Dias com análise',r=>fmt(r.active_days)],['Atendimentos/dia',r=>fmt(r.avg_reviews)],['Erros/dia',r=>fmt(r.avg_errors)],['M² analisados/dia',r=>areaValue(r.avg_analyzed)],['M² salvos/dia',r=>areaValue(r.avg_saved)],['M² salvos em erros/dia',r=>areaValue(r.avg_error_saved_m2)],['Principal erro',r=>(r.main_error_types||[]).map(errorLabel).join(' / ')||'Sem erro atribuído']]));
     section.append(el('p','pdi-perf-muted','Média diária = total do vendedor ÷ dias distintos em que ele teve atendimento no período filtrado. Dias sem análise ficam fora do divisor.'));
-    section.append(detailsTable('Relação diária por vendedor',data.seller_daily||[],[['Data',r=>day(r.date)],['Vendedor',r=>r.name],['Atendimentos',r=>fmt(r.reviews)],['Erros',r=>fmt(r.error_count)],['M² analisados',r=>areaValue(r.analyzed)],['M² salvos',r=>areaValue(r.saved)],['M² salvos em erros',r=>areaValue(r.error_saved_m2)],['Sem classificação',r=>fmt(r.unclassified_count)]]));
+    section.append(detailsTable('Relação diária por vendedor',data.seller_daily||[],[['Data',r=>day(r.date)],['Vendedor',r=>r.name],['Atendimentos',r=>fmt(r.reviews)],['Erros',r=>fmt(r.error_count)],['M² analisados',r=>areaValue(r.analyzed)],['M² salvos',r=>areaValue(r.saved)],['M² salvos em erros',r=>areaValue(r.error_saved_m2)],['Não atribuído',r=>fmt(r.unclassified_count)]]));
     host.append(section);
   }
 
@@ -487,7 +487,7 @@
     if (busy || editId !== row.id) return;
     let m2, orders,analyzed,error={}; const reason = rawReason.trim();
     try {
-      if(row.entry_kind==='service')error=errorValues(errorType,description,{allowUnknown:!row.error_type});
+      if(row.entry_kind==='service')error=errorValues(errorType,description);
       m2 = parseM2(rawM2);analyzed=parseM2(rawAnalyzed);if(areaUnits(m2)>areaUnits(analyzed))throw new Error('Salvo não pode superar analisado.');orders=row.entry_kind==='service'?parseOrder(rawOrders):parseOrders(rawOrders,Number(m2)||Number(analyzed));
       if(row.entry_kind==='service'&&sellerId!==row.seller_id&&!(context.sellers||[]).some(seller=>seller.id===sellerId))throw new Error('Selecione um Consultor de Vendas cadastrado.');
       if (reason.length < 10 || reason.length > 300) throw new Error('Informe uma justificativa de 10 a 300 caracteres.');
