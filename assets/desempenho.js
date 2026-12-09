@@ -258,7 +258,7 @@
   }
   function render(today, notice, dashboardError) {
     root.replaceChildren();
-    root.append(heading({title:'PCP',description:'Análise de pedidos e área recuperada em produção',badge:context.dashboard_only?'Somente consulta':context.can_correct?'Supervisão':'Atendimentos diários',refresh:()=>refresh()}));
+    root.append(heading({title:'PCP',description:'Análise de pedidos e área recuperada em produção',badge:context.can_classify_errors&&!context.can_correct?'Revisão de categorias':context.dashboard_only?'Somente consulta':context.can_correct?'Supervisão':'Atendimentos diários',refresh:()=>refresh()}));
     const msg = el('p', 'pdi-perf-status', notice); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite'); root.append(msg);
     if (context.can_collect && context.is_pcp) {
       const c = card(`Novo atendimento · ${day(context.today)}`); c.classList.add('pdi-perf-entry-card');c.dataset.sectorPane='entry';
@@ -450,7 +450,27 @@
       const cancel = button('Cancelar', () => { if (!busy) { const details=form.closest('details.record-adjustments');if(details){details.open=false;details.querySelector('summary')?.focus();}form.remove(); editId = null; } }, true); form.append(save, cancel);
       form.addEventListener('submit', event => { event.preventDefault(); updateEntry(row, m2.value, orders.value, reason.value,analyzedInput.value,seller?.value,error?.select.value,error?.description.value); });recordAdjustments?.({host:form,id:row.id,entity:'daily',inside:true});return form;
     }});
-    if(!context.can_correct)recordAdjustments?.({host:n,id:row.id,entity:'daily'});return n;
+    if(!context.can_correct&&service&&context.can_classify_errors)window.CDEManagement.editor({host:n,label:'Ajustes da classificação',alive:()=>!!user&&n.isConnected,isBusy:()=>busy,render:()=>{
+      const formEpoch=epoch,form=el('form','pdi-perf-form pdi-perf-classify-form'),error=errorFields(form,'classify',row);
+      const reason=field(form,'Justificativa da classificação (10 a 300 caracteres)','textarea','classify-reason');reason.required=true;reason.minLength=10;reason.maxLength=300;
+      const save=el('button','','Salvar classificação');save.type='submit';form.append(save);
+      form.addEventListener('submit',event=>{event.preventDefault();if(current(formEpoch)&&form.isConnected)classifyEntry(row,error.select.value,error.description.value,reason.value);});
+      recordAdjustments?.({host:form,id:row.id,entity:'daily',inside:true});return form;
+    }});
+    if(!context.can_correct&&!(service&&context.can_classify_errors))recordAdjustments?.({host:n,id:row.id,entity:'daily'});return n;
+  }
+  async function classifyEntry(row,type,description,rawReason){
+    if(busy||!context?.can_classify_errors)return;
+    let error;const reason=String(rawReason||'').trim();
+    try{error=errorValues(type,description);if(reason.length<10||reason.length>300)throw new Error('Informe uma justificativa de 10 a 300 caracteres.');if(error.error_type===(row.error_type||null)&&error.error_description===(row.error_description||null))throw new Error('Não há alteração na classificação ou descrição.');}
+    catch(err){status(message(err),true);return;}
+    const e=epoch;lock(true);
+    try{
+      const result=await db.rpc('pdi_pcp_error_classify',{p_id:row.id,p_revision:row.revision,p_error_type:error.error_type,p_description:error.error_description,p_reason:reason});
+      if(!current(e))return;if(result.error)throw result.error;
+      await refresh('Classificação salva e registrada no log de auditoria.');
+    }catch(err){if(current(e))status(message(err),true);}
+    finally{if(current(e))lock(false);}
   }
   async function createEntry(rawM2, rawOrders,rawAnalyzed,sellerId,errorType,description) {
     if (busy || cashController?.isBusy()) return;

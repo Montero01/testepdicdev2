@@ -25,7 +25,9 @@ Cada atendimento mantém pedido, vendedor, PCP, data, m² analisados e m² salvo
 
 A pedido do Gabriel, os registros existentes foram deixados como **Não atribuído** (`error_type = NULL`). A migração `sql/pcp_categorias_detalhadas.sql` redefiniu 21 classificações preenchidas e registrou o valor anterior no log com a justificativa da solicitação. Os 206 registros existentes mantiveram seus dados operacionais, descrições e estado de exclusão. A migração confere isso antes de concluir; não deve ser reaplicada para evitar desfazer classificações futuras.
 
-Os rankings de atendimentos e áreas continuam disponíveis. Os rankings de erros passam a considerar apenas os atendimentos reclassificados em uma das nove categorias. Não atribuído e Sem erro identificado não contam como erro. A categoria “Projeto Existente no Sistema e Não Atribuído” é um erro específico de projeto; difere do estado “Não atribuído” da classificação.
+Os rankings de atendimentos e áreas continuam disponíveis. Os rankings de erros passam a considerar apenas os atendimentos reclassificados em uma das nove categorias. Não atribuído e Sem erro identificado não contam como erro. O master autorizado tem **Ajustes da classificação** em cada atendimento: pode revisar categoria e descrição com justificativa, revisão concorrente e auditoria, sem receber permissão para editar áreas, pedido ou vendedor. A função pública `pdi_pcp_error_classify` aceita somente esses campos; a migração está em `sql/pcp_classificacao_master.sql`.
+
+A categoria “Projeto Existente no Sistema e Não Atribuído” é um erro específico de projeto; difere do estado “Não atribuído” da classificação.
 
 ## Duplicidade e mérito
 
