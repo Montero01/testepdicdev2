@@ -24,7 +24,7 @@ declare pcp uuid;rod uuid;admin_id uuid;waste_id uuid:=gen_random_uuid();daily_i
  assert jsonb_array_length(public.pdi_pcp_waste_entries(pdi_performance_private.today_manaus(),pdi_performance_private.today_manaus(),pcp,0)->'rows')=1;
  r:=public.pdi_pcp_waste_save(pcp,pdi_performance_private.today_manaus(),6,waste_id,1,'Correção da conferência da reposição');
  assert(r->>'revision')::int=2;assert r->>'notes'='Lista de reposições: pedido 999000001','Observação não é substituída pela justificativa de correção';
- begin perform public.pdi_pcp_waste_save(pcp,pdi_performance_private.today_manaus(),7,waste_id,1,'Revisão obsoleta precisa ser recusada');raise exception 'Aceitou revisão antiga';exception when serialization_failure then null;end;
+ begin perform public.pdi_pcp_waste_save(pcp,pdi_performance_private.today_manaus(),7,waste_id,1,'Revisão obsoleta precisa ser recusada');raise exception 'Aceitou revisão antiga';exception when sqlstate 'PT409' then null;end;
  begin perform public.pdi_pcp_waste_save(pcp,pdi_performance_private.today_manaus()+1,1,null,null,null);raise exception 'Aceitou futuro';exception when invalid_parameter_value then null;end;
  perform set_config('request.jwt.claim.sub',pcp::text,true);
  begin perform public.pdi_pcp_waste_save(pcp,pdi_performance_private.today_manaus(),7,waste_id,2,'PCP não pode informar desperdício');raise exception 'PCP lançou desperdício';exception when insufficient_privilege then null;end;

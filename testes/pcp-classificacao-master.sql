@@ -35,7 +35,7 @@ begin
  begin
   perform public.pdi_pcp_error_classify(item,1,'thickness_wrong',null,'Teste de revisão desatualizada');
   raise exception 'Revisão obsoleta aceita';
- exception when serialization_failure then null;end;
+ exception when sqlstate 'PT409' then null;end;
  begin
   perform public.pdi_pcp_error_classify(item,2,'other',null,'Teste de categoria antiga rejeitada');
   raise exception 'Categoria antiga aceita';

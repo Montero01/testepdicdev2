@@ -79,7 +79,7 @@ begin
  begin
   perform public.pdi_logistics_save(external_id,'movement',today,vehicle,person_id,data_external,1,true,'Revisão antiga precisa ser recusada');
   raise exception 'Aceitou revisão obsoleta';
- exception when serialization_failure then null;end;
+ exception when sqlstate 'PT409' then null;end;
  data_internal:=jsonb_set(data_external,'{movement_type}','"internal"');
  r:=public.pdi_logistics_save(internal_id,'movement',today,vehicle,person_id,data_internal);
  assert exists(select 1 from public.pdi_logistics_records where id=internal_id and not(data?'order_number')and not(data?'invoice_number')and not(data?'order_value_cents')),'Movimentação interna descarta os campos externos ocultos';

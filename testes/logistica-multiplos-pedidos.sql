@@ -52,7 +52,7 @@ begin
  r:=public.pdi_logistics_save(multi_id,'movement',today,vehicle,person_id,payload,1,true,'Inclusão de terceiro pedido e correção de opcionais');
  assert(r->>'revision')::int=2;
  assert exists(select 1 from public.pdi_logistics_records where id=multi_id and jsonb_array_length(data->'orders')=3 and not((data->'orders'->1)?'order_value_cents')and not((data->'orders'->1)?'invoice_number')and not((data->'orders'->2)?'order_value_cents')),'Lista cresce com opcionais ausentes distintos de zero';
- begin perform public.pdi_logistics_save(multi_id,'movement',today,vehicle,person_id,payload,1,true,'Revisão obsoleta deve ser recusada');raise exception 'Aceitou revisão antiga';exception when serialization_failure then null;end;
+ begin perform public.pdi_logistics_save(multi_id,'movement',today,vehicle,person_id,payload,1,true,'Revisão obsoleta deve ser recusada');raise exception 'Aceitou revisão antiga';exception when sqlstate 'PT409' then null;end;
  -- Cliente antigo de pedido único continua aceito, mas saída fica canônica.
  r:=public.pdi_logistics_save(flat_id,'movement',today,vehicle,person_id,base||jsonb_build_object('order_number',' 000987 ','invoice_number',' 0001 ','order_value_cents','0'));
  assert exists(select 1 from public.pdi_logistics_records where id=flat_id and data->'orders'='[{"order_number":"000987","invoice_number":"0001","order_value_cents":0}]'::jsonb and not(data?'order_number')),'Envio flat vira lista única sem perder zeros';
