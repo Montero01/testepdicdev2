@@ -1,30 +1,12 @@
-/* PDI CDE — módulo adicional. Não contém chaves nem substitui o app.js. */
 (() => {
-  'use strict';
-  const NS = 'http://www.w3.org/2000/svg';
+ 'use strict';
+ function create({db,user,profile,root,isCurrent}){
+ const {el,button,icon,heading,periodButtons}=window.CDEPerformanceUI;
   const PAGE = 30;
-  const moduleURL = document.currentScript?.src || document.baseURI;
-  let cashLoading = null;
   const $ = (s, n = document) => n.querySelector(s);
   const fmt = n => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(Number(n));
   const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s.split('-').reverse().join('/') : '—';
   const time = s => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Manaus' }).format(new Date(s));
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  }
-  function icon(name = 'chart') {
-    const svg = document.createElementNS(NS, 'svg');
-    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'aria-hidden': 'true', focusable: 'false', class: 'pdi-perf-icon' })) svg.setAttribute(k, v);
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', ({chart:'M4 20V10m8 10V4m8 16v-7M2 22h20',refresh:'M20 8a8 8 0 1 0 0 8M20 3v5h-5',wallet:'M3 7h17v13H3zM3 7V4h15v3M15 12h5v4h-5z',check:'m5 12 4 4L19 6',calendar:'M4 5h16v16H4zM8 2v6m8-6v6M4 10h16',plus:'M12 4v16M4 12h16'})[name] || 'M4 20V10m8 10V4m8 16v-7M2 22h20'); svg.append(p); return svg;
-  }
-  function button(text, action, secondary = false) {
-    const b = el('button', secondary ? 'pdi-perf-secondary' : '', text); b.type = 'button';
-    b.addEventListener('click', action); return b;
-  }
   function field(form, label, kind, name, value = '') {
     const wrap = el('div', 'pdi-perf-field');
     const id = `pdi-perf-${name}`;
@@ -32,29 +14,6 @@
     const input = el(kind === 'textarea' ? 'textarea' : 'input'); input.id = id; input.name = name;
     if (kind !== 'textarea') input.type = kind;
     input.value = value; wrap.append(l, input); form.append(wrap); return input;
-  }
-  function heading({title, description, badge, refresh: reload}) {
-    const head = el('header','pdi-perf-heading');
-    const content = el('div','pdi-perf-heading-copy');
-    content.append(el('p','pdi-perf-eyebrow','CDE · DESEMPENHO'),el('h1','',title),el('p','pdi-perf-muted',description));
-    const actions = el('div','pdi-perf-heading-actions');
-    actions.append(el('span','pdi-perf-access-badge',badge));
-    const update = button('Atualizar dados',reload,true); update.prepend(icon('refresh')); actions.append(update);
-    head.append(content,actions); return head;
-  }
-  function periods(today) {
-    const [year,month] = today.split('-').map(Number);
-    const before = new Date(Date.UTC(year,month-2,1)).toISOString().slice(0,10);
-    const end = new Date(Date.UTC(year,month-1,0)).toISOString().slice(0,10);
-    return [['Hoje',today,today],['Este mês',today.slice(0,8)+'01',today],['Mês anterior',before,end]];
-  }
-  function periodButtons(today,apply,range=null) {
-    const nav=el('div','pdi-perf-periods');nav.setAttribute('role','group');nav.setAttribute('aria-label','Períodos rápidos');
-    let selected=false;
-    for (const [label,start,end] of periods(today)) {
-      const b=button(label,()=>apply(start,end),true);const match=!selected&&range?.start===start&&range?.end===end;b.setAttribute('aria-pressed',String(match));if(match)selected=true;nav.append(b);
-    }
-    return nav;
   }
   function parseM2(raw) {
     const value = String(raw).trim();
@@ -107,14 +66,12 @@
     if (error instanceof Error) return error.message;
     return 'Não foi possível concluir a operação. Verifique a conexão e tente novamente.';
   }
-  let db, user, profile, root, menu, mountMode, context, cashController;
-  let activeModule = 'pcp';
-  const isCashPosition = value => ['opdecaixa','opcaixa','operadordecaixa','operadoradecaixa','caixa'].includes(String(value || '').trim().toLowerCase().replace(/[.\s]+/g, ''));
+ let context;
   let epoch = 0, request = 0, busy = false, subscription;
   let wasteData={rows:[],count:0},wastePage=0,ownWasteToday=null,wasteDraft=crypto.randomUUID(),entryDraft=crypto.randomUUID();
   let recordAdjustments=null;let page = 0, logPage = 0, rankPage = 0, dashboard = null, rows = [], count = 0, editId = null;
   let filters = { pcp: '', start: '', end: '' };
-  function current(e) { return e === epoch && !!user; }
+  function current(e) { return e === epoch && !!user && isCurrent(); }
   function status(text, error = false) {
     const box = root && $('.pdi-perf-status', root);
     if (box) { box.textContent = text; box.classList.toggle('is-error', error); }
@@ -122,96 +79,7 @@
   function lock(value) {
     busy = value;
     if (root) { root.setAttribute('aria-busy', String(value)); root.querySelectorAll('button,input,textarea,select').forEach(n => { n.disabled = value || n.dataset.fixedDisabled === 'true'; }); }
-    if (menu) menu.disabled = value;
-  }
-  function reset() {
-    cashController?.destroy(); cashController = null;
-    epoch++; request++; busy = false; context = null; dashboard = null; rows = []; wasteData={rows:[],count:0};ownWasteToday=null;wasteDraft=crypto.randomUUID();entryDraft=crypto.randomUUID();editId = null;
-    root?.remove(); menu?.remove(); root = menu = null;
-    const nav = $('#pdi-perf-employee-nav'); nav?.remove();
-    const base = $('#pdi-perf-employee-base'); if (base) base.hidden = false;
-    if (mountMode === 'management' && $('#tab-overview')?.classList.contains('hidden') && typeof window.switchTab === 'function') window.switchTab('overview');
-    user = profile = null;
-  }
-  function mount() {
-    const staff = profile.is_master === true || ['master', 'diretor', 'diretoria', 'gerente', 'supervisor'].includes(String(profile.role).trim().toLowerCase());
-    const pcp = String(profile.position || '').trim().toLowerCase() === 'pcp';
-    if (!staff && !pcp && !isCashPosition(profile.position)) return;
-    mountMode = staff ? 'management' : 'employee';
-    root = el('section', 'pdi-perf'); root.setAttribute('aria-label', 'Desempenho'); root.hidden = true;
-    root.append(el('p', 'pdi-perf-status', 'Abra Desempenho para carregar os dados.'));
-    $('.pdi-perf-status', root).setAttribute('role', 'status');
-    if (staff) {
-      const host = $('#management-view'); const tabs = $('.tabs', host);
-      if (!host || !tabs) return;
-      root.id = 'tab-desempenho'; root.classList.add('tab-content', 'hidden'); root.hidden = false;
-      menu = button('Desempenho', open); menu.className = 'tab-btn pdi-perf-menu'; menu.dataset.tab = 'desempenho'; menu.prepend(icon());
-      tabs.classList.add('pdi-perf-tabs'); tabs.append(menu); host.append(root);
-    } else {
-      const host = $('#employee-view'); if (!host) return;
-      let base = $('#pdi-perf-employee-base');
-      if (!base) {
-        base = el('div'); base.id = 'pdi-perf-employee-base';
-        [...host.children].filter(n => !n.classList.contains('header')).forEach(n => base.append(n)); host.append(base);
-      }
-      const nav = el('nav', 'pdi-perf-nav'); nav.id = 'pdi-perf-employee-nav'; nav.setAttribute('aria-label', 'Área do colaborador');
-      const home = button('Meu PDI', () => { if (busy || cashController?.isBusy()) return; base.hidden = false; root.hidden = true; home.setAttribute('aria-current', 'page'); menu.removeAttribute('aria-current'); }, true);
-      home.setAttribute('aria-current', 'page'); menu = button('Desempenho', () => { home.removeAttribute('aria-current'); menu.setAttribute('aria-current', 'page'); open(); }, true); menu.prepend(icon());
-      nav.append(home, menu); host.insertBefore(nav, base); host.append(root);
-    }
-  }
-  async function open() {
-    if (busy || cashController?.isBusy()) return;
-    if (mountMode === 'management') {
-      if (typeof window.switchTab !== 'function') { status('Não foi possível localizar a navegação do PDI.', true); return; }
-      window.switchTab('desempenho');
-    } else { $('#pdi-perf-employee-base').hidden = true; root.hidden = false; }
-    await refresh();
-  }
-  async function openModule(name) {
-    if (!['pcp','cash'].includes(name) || !window.CDEModelData.modules.some(m=>m.page_key===name) || !user || busy || cashController?.isBusy()) return false;
-    const own = isCashPosition(profile.position) ? 'cash' : 'pcp';
-    if (mountMode !== 'management' && name !== own) return false;
-    if (activeModule !== name) { cashController?.destroy(); cashController = null; activeModule = name; request++; }
-    await open(); return true;
-  }
-  function moduleNavigation() {
-    const nav = el('nav', 'pdi-perf-module-nav'); nav.setAttribute('aria-label', 'Módulos de desempenho');
-    if (mountMode !== 'management') { nav.hidden = true; return nav; }
-    for (const [key,label] of [['pcp','PCP'],['cash','Caixa']].filter(([key])=>window.CDEModelData.modules.some(m=>m.page_key===key))) {
-      const b = button(label, () => {
-        if (busy || cashController?.isBusy() || activeModule === key) return;
-        cashController?.destroy(); cashController = null; activeModule = key; request++;
-        refresh();
-      }, true);
-      b.prepend(icon(key === 'cash' ? 'wallet' : 'chart'));
-      if (activeModule === key) b.setAttribute('aria-current', 'page'); nav.append(b);
-    }
-    return nav;
-  }
-  async function loadCashCode() {
-    if (window.CDECaixa) return;
-    if (!cashLoading) cashLoading = new Promise((resolve,reject) => {
-      const script = document.createElement('script'); script.src = new URL('desempenho-caixa.js', moduleURL).href;
-      let settled = false;
-      const finish = error => { if (settled) return; settled = true; clearTimeout(timer); script.onload = script.onerror = null;
-        if (error) { script.remove(); cashLoading = null; reject(error); } else resolve(); };
-      const timer = setTimeout(() => finish(new Error('Não foi possível carregar o módulo Caixa. Confira se desempenho-caixa.js foi publicado junto do PDI.')),15000);
-      script.onload = () => finish(window.CDECaixa ? null : new Error('Módulo Caixa indisponível. Atualize os arquivos.'));
-      script.onerror = () => finish(new Error('Publique desempenho-caixa.js na mesma pasta do PDI e tente novamente.'));
-      document.head.append(script);
-    });
-    await cashLoading;
-  }
-  async function refreshCash(notice) {
-    const e = epoch, r = ++request; lock(true);
-    try {
-      await loadCashCode(); if (!current(e) || r !== request) return;
-      if (!cashController) cashController = window.CDECaixa.create({db,user,profile,root,navigation:moduleNavigation,isCurrent:() => current(e) && activeModule === 'cash'});
-      await cashController.refresh(notice);
-    } catch (error) {
-      if (current(e) && r === request) root.replaceChildren(moduleNavigation(),el('p','pdi-perf-status is-error',message(error)),button('Tentar novamente',()=>refresh(),true));
-    } finally { if (current(e) && r === request) lock(false); }
+
   }
   function filterQuery(q, audit = false) {
     if (filters.pcp) q = q.eq('pcp_id', filters.pcp);
@@ -223,7 +91,6 @@
     return q.gte('work_date', filters.start).lte('work_date', filters.end);
   }
   async function refresh(notice = '') {
-    if (activeModule === 'cash') return refreshCash(notice);
     const e = epoch; const r = ++request; lock(true);
     try {
       const result = await db.rpc('pdi_desempenho_context');
@@ -294,7 +161,7 @@
     const start = field(filter, 'De', 'date', 'start', filters.start); start.required = true;
     const end = field(filter, 'Até', 'date', 'end', filters.end); end.required = true;
     const apply = el('button', '', 'Consultar'); apply.type = 'submit'; filter.append(apply);
-    const applyFilters = () => { if (busy || cashController?.isBusy()) return;
+    const applyFilters = () => { if (busy) return;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(start.value) || !/^\d{4}-\d{2}-\d{2}$/.test(end.value) || start.value > end.value) { status('Selecione um período válido: a data inicial deve ser anterior ou igual à final.', true); return; }
       filters = { start: start.value, end: end.value, pcp: $('#pdi-perf-pcp', filter)?.value || '' }; page = logPage = rankPage = wastePage = 0;
       refresh().then(() => { const h = root && $('[data-sector-pane="history"]', root); if (h) h.open = true; });
@@ -435,7 +302,7 @@
     if(service){n.append(el('p','pdi-perf-seller',`Vendedor: ${row.seller_name_snapshot || 'Não informado'}`),el('p','pdi-perf-error-type',`Erro: ${errorLabel(row.error_type)}`));if(row.error_description)n.append(el('p','pdi-perf-description',row.error_description));}
     n.append(el('p', 'pdi-perf-muted', `Última atualização: ${time(row.updated_at)} · revisão ${row.revision}`));
     if (context.can_correct) window.CDEManagement.editor({host:n,alive:()=>!!user&&n.isConnected,isBusy:()=>busy,render:()=>{
-      if (busy || cashController?.isBusy()) return;
+      if (busy) return;
       root.querySelectorAll('.pdi-perf-edit-form').forEach(f => f.remove()); editId = row.id;
       const form = el('form', 'pdi-perf-form pdi-perf-edit-form');
       const m2 = field(form, service?'M² salvos neste atendimento — corrigidos':'M² salvos no dia — corrigidos', 'text', 'edit-m2', String(row.m2_saved).replace('.', ',')); m2.inputMode = 'decimal'; m2.required = true; m2.maxLength = 13;
@@ -473,7 +340,7 @@
     finally{if(current(e))lock(false);}
   }
   async function createEntry(rawM2, rawOrders,rawAnalyzed,sellerId,errorType,description) {
-    if (busy || cashController?.isBusy()) return;
+    if (busy) return;
     let m2, orders,analyzed,error;
     try { error=errorValues(errorType,description);m2 = parseM2(rawM2);analyzed=parseM2(rawAnalyzed);if(areaUnits(m2)>areaUnits(analyzed))throw new Error('Salvo não pode superar analisado.');orders=parseOrder(rawOrders);if(!(context.sellers||[]).some(seller=>seller.id===sellerId))throw new Error('Selecione um Consultor de Vendas cadastrado.'); } catch (error) { status(message(error), true); return; }
     const e = epoch; lock(true);
@@ -524,14 +391,7 @@
     finally { if (current(e)) lock(false); }
   }
   async function loadLogs(body,details){if(!context?.can_view_logs||busy)return;details.dataset.loaded='true';const e=epoch;window.CDEAudit.mount({db,host:body,module:'pcp_m2',subjectId:filters.pcp||null,today:context.today,alive:()=>current(e)&&body.isConnected});}
-  async function setSession(client, sessionUser, sessionProfile) {
-    reset(); db = client; user = sessionUser; profile = sessionProfile;
-    activeModule = isCashPosition(profile?.position) ? 'cash' : 'pcp';
-    page = logPage = rankPage = wastePage = 0; filters = { pcp: '', start: '', end: '' };
-    subscription?.unsubscribe(); subscription = null;
-    if (!db || !user || !profile) return;
-    const listener = db.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') reset(); });
-    subscription = listener.data?.subscription; mount();
-  }
-  window.CDEDesempenho = Object.freeze({ setSession, clear: reset, open, openModule,isBusy:()=>busy||Boolean(cashController?.isBusy()), ui:Object.freeze({heading,periodButtons,icon}) });
+ return {refresh,isBusy:()=>busy,destroy(){epoch++;request++;user=null;busy=false;}};
+ }
+ window.CDEPcp=Object.freeze({create});
 })();

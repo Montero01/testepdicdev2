@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
-import {parseHTML} from '/workspace/work/academy-icons-qa/node_modules/linkedom/esm/index.js';
+import {parseHTML} from 'linkedom';
 
 const base=new URL('../',import.meta.url),source=file=>fs.readFileSync(new URL(file,base),'utf8');
 const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -28,10 +28,10 @@ export function boot({management=false,records=[],waste=[],context={},dashboard=
  }};return q;},async rpc(name,args){state.calls.push({rpc:name,args});if(name==='pdi_desempenho_context')return{data:ctx()};if(name==='pdi_pcp_error_classify'){const r=state.records.find(r=>r.id===args.p_id&&r.revision===args.p_revision);if(!r)return{error:{code:'PT409',message:'O atendimento mudou'}};Object.assign(r,{error_type:args.p_error_type,error_description:args.p_description,revision:r.revision+1});return{data:{id:r.id,revision:r.revision}};}if(name==='pdi_performance_permissions')return{data:{can_delete:false}};if(name==='pdi_pcp_waste_entries')return{data:{count:0,rows:[]}};if(name==='pdi_pcp_dashboard')return{data:dashboard||{total_analyzed:'200',total_m2:'30',total_wasted:'50',entry_count:2,pending_count:0,can_record_waste:false,ranking:[],daily:[]}};throw new Error(`RPC inesperada: ${name}`);}};
  window.CDEModelData={modules:[{page_key:'pcp'}]};window.CDECharts={organize(){},pcp(){},pcpSellers(){}};window.switchTab=()=>{};
  const runtime=vm.createContext({window,document,Intl,Date,Error,console,BigInt,crypto:{randomUUID},URL,Blob,Uint8Array,setTimeout,clearTimeout});
- for(const file of ['assets/arquivos.js','assets/gestao-desempenho.js','assets/desempenho.js'])vm.runInContext(source(file),runtime,{filename:file});
+ for(const file of ['assets/arquivos.js','assets/gestao-desempenho.js','assets/performance-ui.js','assets/desempenho.js'])vm.runInContext(source(file),runtime,{filename:file});
  const flush=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setTimeout(r,0));};
  const q=s=>document.querySelector(s);
- return{window,document,q,state,flush,async start(){await window.CDEDesempenho.setSession(db,{id:person.id},person);await window.CDEDesempenho.openModule('pcp');await flush();},async reopen(){await window.CDEDesempenho.openModule('pcp');await flush();},async submit(){q('.pdi-perf-pcp-form').dispatchEvent(new window.Event('submit',{cancelable:true}));await flush();},fill({order='000123',saved='2,500',analyzed='10,000',seller=sellerA,error='none',description=''}={}){q('#pdi-perf-create-error').value=error;q('#pdi-perf-create-description').value=description;q('#pdi-perf-create-order').value=order;q('#pdi-perf-create-m2').value=saved;q('#pdi-perf-create-analyzed').value=analyzed;q('#pdi-perf-create-seller').value=seller;}};
+ const root=document.createElement("section");root.className="pdi-perf";document.body.append(root);const controller=window.CDEPcp.create({db,user:{id:person.id},profile:person,root,isCurrent:()=>true});return{window,document,q,state,flush,async start(){await controller.refresh();await flush();},async reopen(){await controller.refresh();await flush();},async submit(){q('.pdi-perf-pcp-form').dispatchEvent(new window.Event('submit',{cancelable:true}));await flush();},fill({order='000123',saved='2,500',analyzed='10,000',seller=sellerA,error='none',description=''}={}){q('#pdi-perf-create-error').value=error;q('#pdi-perf-create-description').value=description;q('#pdi-perf-create-order').value=order;q('#pdi-perf-create-m2').value=saved;q('#pdi-perf-create-analyzed').value=analyzed;q('#pdi-perf-create-seller').value=seller;}};
 }
 const inserts=t=>t.state.calls.filter(c=>c.table==='pdi_pcp_daily'&&c.action==='insert');
 const sample=(id,extra={})=>({id:uid(id),pcp_id:pcp,work_date:today,m2_saved:'2.500',m2_analyzed:'10.000',order_numbers:['000123'],entry_kind:'service',seller_id:sellerA,seller_name_snapshot:'Ana Consultora',pcp_name_snapshot:'PCP de teste',revision:1,updated_at:'2026-12-02T12:00:00Z',...extra});

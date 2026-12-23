@@ -9,8 +9,7 @@
  const duration=v=>{const n=Number(v||0),a=Math.abs(n);return `${n<0?'−':''}${Math.floor(a/60)}h${String(a%60).padStart(2,'0')}`;};
  const clock=v=>v===null||v===undefined?'—':`${String(Math.floor(Number(v)/60)).padStart(2,'0')}:${String(Number(v)%60).padStart(2,'0')}`;
  const day=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().join('/'):'—';
- function decimal(raw){const s=String(raw).trim();if(!/^\d{1,9}([,.]\d{1,3})?$/.test(s))throw new Error('Use quantidade sem separador de milhar, com até 3 casas decimais.');return s.replace(',','.');}
- function cents(raw){let s=String(raw).trim();if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s))s=s.replaceAll('.','').replace(',','.');else s=s.replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(s))throw new Error('Use R$ com até 2 casas decimais.');const[w,f='']=s.split('.'),n=BigInt(w)*100n+BigInt(f.padEnd(2,'0'));if(n>99999999999n)throw new Error('Valor acima de R$ 999.999.999,99.');return Number(n);}
+ const {decimal,cents}=window.CDENumbers;
  function minutes(raw){if(!/^\d{2}:\d{2}$/.test(raw))throw new Error('Preencha o horário no formato HH:MM.');const[h,m]=raw.split(':').map(Number);if(h>23||m>59)throw new Error('Horário inválido.');return h*60+m;}
  function targetMinutes(raw){if(!/^\d{1,2}:\d{2}$/.test(raw))throw new Error('Informe a jornada prevista em HH:MM.');const[h,m]=raw.split(':').map(Number);if(h>24||m>59||(h===24&&m!==0))throw new Error('Jornada prevista deve ficar entre 00:00 e 24:00.');return h*60+m;}
  function worked(entry,out,back,exit){const seq=out===null?[entry,exit]:[entry,out,back,exit];let prev=entry,offset=0,pause=0;for(let i=1;i<seq.length;i++){let n=seq[i]+offset*1440;if(n<prev)n=seq[i]+(++offset)*1440;if(offset>1||n-entry>1440)throw new Error('Confira a ordem dos horários. Jornada máxima de 24 horas.');if(seq.length===4&&i===2)pause=n-prev;prev=n;}return {minutes:prev-entry-pause,nextDay:offset===1};}

@@ -1,0 +1,85 @@
+> test
+> node --test --test-concurrency=5 "testes/*.mjs" testes/modularidade.cjs
+
+19 verificações administração de acessos: OK (DOM e RPC simulados).
+✔ testes\acessos-desempenho-ui.mjs (1268.1024ms)
+18 verificações de cálculos, validação e desempate: OK
+✔ testes\comercial-calculos.mjs (182.2985ms)
+Importação conflitos PASS: revisão atual, PT409 sem repetição, nova leitura obrigatória, seleção do mesmo arquivo, clique duplo, rede, acesso revogado e descarte de resposta tardia.
+✔ testes\comercial-importacao-conflitos.mjs (4237.2152ms)
+Importação DOM: botão/arquivo, vínculo sugerido, prévia, confirmação explícita, somente 5 indicadores, revisão e rastreio: OK
+✔ testes\comercial-importacao-ui.mjs (2166.5383ms)
+Comercial integrado: layout compartilhado, papéis, formulário diário, payload, ajustes, exclusão, regras e logs: OK
+✔ testes\comercial-integrado.mjs (2818.4631ms)
+UI de metas: três faixas opcionais, seis meses sem confirmação automática, valores monetários e revisão auditável: OK
+✔ testes\comercial-metas-ui.mjs (1152.9277ms)
+Metas: 3 faixas, 5/30 dias, seis meses completos, +20%, pesos 3, corte em 15/11, exclusão do futuro e pendências: OK
+✔ testes\comercial-metas.mjs (139.5405ms)
+Pendências: desconhecido permanece ausente; sem bônus/penalidade inventados; totais e ticket preservados: OK
+✔ testes\comercial-pendencias.mjs (119.8654ms)
+Gerência cálculos PASS: Excel XLS/XLSX, centavos, datas/1904, conferência, referências ausentes, pedidos/parcelas, filtros, rankings e pontualidade condicional.
+✔ testes\gerencia-calculos.mjs (396.006ms)
+Gerência UI PASS: autorização, projeção 2027, filtros, pedidos/parcelas, teste local, substituição, falhas, concorrência e descarte da sessão.
+✔ testes\gerencia-interface.mjs (4635.1395ms)
+171 verificações de interface e adaptador aprovadas com API local simulada. Não é login real nem renderização visual.
+Gerência navegação PASS: contexto do servidor, colaborador autorizado, master não autorizado, indisponibilidade e encerramento de sessão.
+✔ testes\gerencia-navegacao.mjs (10382.5773ms)
+Gerência SDK 2.45.4 PASS: 403 antigo reproduzido; metadados antes do arquivo, bytes originais, UTF-8, MIME Excel e JWT autenticado preservados. Nenhuma rede real utilizada.
+✔ testes\gerencia-storage-sdk.mjs (226.6735ms)
+Gerência Storage PASS: autorização, arquivo original único, revisão, SHA-256, substituição, erros, confirmação de resposta perdida e ausência de parcelas persistidas.
+✔ testes\gerencia-storage.mjs (210.5187ms)
+171 verificações de interface e adaptador aprovadas com API local simulada. Não é login real nem renderização visual.
+✔ testes\interface.mjs (10005.9805ms)
+{"status":"PASS","pieOptions":7,"quantityUsesOccurrences":true,"operationalMoneyExplicit":true,"replacementValueRemainsUnavailable":true,"missingMoneyDoesNotBecomeZeroOr100Percent":true,"legacyFieldsPreserved":true,"securityAndFilterGuardsPreserved":true,"limitation":"DOM simulated; SQL aplicado e RPC validado com role authenticated e rollback."}
+✔ testes\logistica-distribuicao.mjs (722.6615ms)
+Logística múltiplos pedidos UI PASS: lista, valores individuais, histórico, limites, duplicações, ajustes, legado, internos e CSV.
+✔ testes\logistica-multiplos-pedidos.mjs (4401.7368ms)
+Logística NF/valor do pedido UI PASS: opcionais independentes, ausência vs zero, centavos, validação, histórico, ajustes, internos/Estoque e CSV.
+✔ testes\logistica-nota-valor-pedido.mjs (4648.3976ms)
+Logística pedido externo UI PASS: obrigatório em novas entregas externas, zero à esquerda, alternância interna/externa, legado, ajustes e CSV.
+✔ testes\logistica-pedido-externo.mjs (2730.8838ms)
+171 verificações de interface e adaptador aprovadas com API local simulada. Não é login real nem renderização visual.
+Pedidos entregues PASS: soma de valores dos pedidos, filtros combinados, ausência/zero/parcial, eventos, paginação integral, card e painel de orçamento preservado.
+✔ testes\logistica-pedidos-entregues.mjs (10318.4696ms)
+Projeções reais: filtros de período/veículo/pessoa, custo mensal independente de pessoa, despesas previstas, ausência de base e consultas SELECT: OK.
+✔ testes\logistica-projecoes.mjs (160.4848ms)
+Master com role gerente e position Assessoria: menu, acesso consolidado, dashboard, 4 gráficos e configuração: OK
+Master: botão Importar XLS e proteção para campanha não configurada: OK
+✔ testes\master-comercial.mjs (1274.4999ms)
+✔ Login, navegação e saída sem PCP, Caixa, Logística e contextos opcionais (252.4326ms)
+✔ Autorização obrigatória indisponível impede entrada (56.2391ms)
+✔ Contexto lento não bloqueia entrada e não restaura acesso após saída (75.3458ms)
+✔ Comercial atrasado atualiza o menu sem trocar a página (107.405ms)
+✔ PCP abre isoladamente e sai sem deixar formulário (183.9737ms)
+✔ Caixa abre isoladamente e sai sem deixar formulário (147.0059ms)
+✔ Conversões sem Logística (67.7702ms)
+✔ Gerência rejeita configuração de armazenamento divergente (65.7715ms)
+✔ Rotas não autorizadas continuam fechadas (84.0125ms)
+✔ Indicadores atualizam só metas e certificados (86.7681ms)
+✔ Uma rota atrasada não substitui a escolha mais recente (97.0224ms)
+✔ Uma falha de módulo preserva a tela anterior (83.5041ms)
+✔ Indicadores abre diretamente com orçamento e conversão monetária (30.2523ms)
+✔ Erika Glass e estoque E.G. carregam gráficos sem abrir outro setor (43.6338ms)
+✔ Entrada não inclui XLSX nem módulos de setor (23.0681ms)
+✔ Estoque carrega uma vez, sem Logística nem planilhas (31.2383ms)
+✔ Estilos setoriais são desativados na saída (23.9349ms)
+✔ PCP indisponível não impede Caixa e pode ser recarregado (22.6113ms)
+PCP atendimentos UI PASS: vários registros/dia, vendedor e pedido obrigatórios, m², desperdício diário independente, reenvio, legado, correção e CSV.
+✔ testes\pcp-atendimentos.mjs (3373.8227ms)
+171 verificações de interface e adaptador aprovadas com API local simulada. Não é login real nem renderização visual.
+PCP independente UI PASS: sem diário, zero, observações, reenvio sem duplicação e correção pendente por ID/revisão.
+✔ testes\pcp-desperdicio-independente.mjs (10171.3501ms)
+PCP atendimentos UI PASS: vários registros/dia, vendedor e pedido obrigatórios, m², desperdício diário independente, reenvio, legado, correção e CSV.
+PCP erros/vendedores PASS: campos, validação, descrição, auditoria de correção, reenvio, duplicidade, rankings, médias, CSV e 4 gráficos compartilhados.
+✔ testes\pcp-erros-vendedores.mjs (6558.082ms)
+171 verificações de interface e adaptador aprovadas com API local simulada. Não é login real nem renderização visual.
+325 verificações adicionais de integração visual, menu flutuante, perfil, permissões e módulos reais: OK.
+✔ testes\visual-integrado.mjs (9594.9068ms)
+ℹ tests 43
+ℹ suites 0
+ℹ pass 43
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22369.4676

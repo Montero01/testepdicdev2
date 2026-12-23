@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {parseHTML} from '/workspace/work/academy-icons-qa/node_modules/linkedom/esm/index.js';
+import {parseHTML} from 'linkedom';
 
 const base=new URL('../',import.meta.url),source=f=>fs.readFileSync(new URL(f,base),'utf8');
 const reader={};vm.createContext(reader);vm.runInContext(source('assets/xlsx-0.20.3.min.js'),reader);const X=reader.XLSX;

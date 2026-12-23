@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {parseHTML} from '/workspace/work/academy-icons-qa/node_modules/linkedom/esm/index.js';
+import {parseHTML} from 'linkedom';
 import {boot} from './pcp-atendimentos.mjs';
 const seller='00000000-0000-4000-8000-000000000020';
 const writes=t=>t.state.calls.filter(c=>c.table==='pdi_pcp_daily'&&c.action!=='read');

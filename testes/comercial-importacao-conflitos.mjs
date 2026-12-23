@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-import {parseHTML} from '/workspace/work/academy-icons-qa/node_modules/linkedom/esm/index.js';
+import {parseHTML} from 'linkedom';
 function boot(){
  const {window}=parseHTML('<html><body><main></main></body></html>'),{document}=window;
  Object.defineProperty(document,'baseURI',{value:'https://montero01.github.io/testepdicdev2/'});

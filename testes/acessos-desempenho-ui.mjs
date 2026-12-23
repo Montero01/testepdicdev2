@@ -1,4 +1,4 @@
-import fs from'node:fs';import vm from'node:vm';import assert from'node:assert/strict';import{parseHTML}from'/workspace/work/academy-icons-qa/node_modules/linkedom/esm/index.js';
+import fs from'node:fs';import vm from'node:vm';import assert from'node:assert/strict';import{parseHTML}from'linkedom';
 const src=fs.readFileSync(new URL('../assets/acessos-desempenho.js',import.meta.url),'utf8');
 const fixture=()=>({profiles:[{id:'p1',full_name:'Colaborador teste',position:'Operação',role:'employee',sector:'Teste'}],modules:[{key:'pcp',label:'PCP',options:[{value:'collect',label:'Lançar',description:'Pode lançar os próprios registros.'}]}],overrides:[],audit:[]});
 let checks=0;const ok=(x,t)=>{assert.ok(x,t);checks++;};

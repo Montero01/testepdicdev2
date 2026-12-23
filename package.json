@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "jsdom": "^26.1.0",
+    "linkedom": "^0.18.12"
+  },
+  "name": "pdi-cde",
+  "private": true,
+  "scripts": {
+    "test": "node --test --test-concurrency=5 \"testes/*.mjs\" testes/modularidade.cjs"
+  }
+}

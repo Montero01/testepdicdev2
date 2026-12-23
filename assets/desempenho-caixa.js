@@ -81,7 +81,7 @@
     }
     function render(today,summary,notice) {
       root.replaceChildren();
-      root.append(window.CDEDesempenho.ui.heading({title:'Caixa',description:'Caixa · Fechamentos e formas de pagamento',badge:context.dashboard_only?'Somente consulta':context.can_correct?'Supervisão':'Registro diário',refresh:()=>{if(!busy)refresh();}}));
+      root.append(window.CDEPerformanceUI.heading({title:'Caixa',description:'Caixa · Fechamentos e formas de pagamento',badge:context.dashboard_only?'Somente consulta':context.can_correct?'Supervisão':'Registro diário',refresh:()=>{if(!busy)refresh();}}));
       const box=el('p','pdi-perf-status',notice);box.setAttribute('role','status');box.setAttribute('aria-live','polite');root.append(box);
       if(context.can_collect&&context.is_cashier){
         const c=card(`Resultado do Dia · ${day(context.today)}`);c.classList.add('pdi-perf-entry-card');c.dataset.sectorPane='entry';
@@ -105,7 +105,7 @@
         filters={start:start.value,end:end.value,cashier:$('#pdi-cash-filter-cashier',f)?.value||''};page=logPage=0;refresh().then(openHistory);
       };
       f.addEventListener('submit',event=>{event.preventDefault();applyFilters();});
-      filterHost.append(window.CDEDesempenho.ui.periodButtons(context.today,(from,to)=>{if(busy)return;start.value=from;end.value=to;applyFilters();},filters));
+      filterHost.append(window.CDEPerformanceUI.periodButtons(context.today,(from,to)=>{if(busy)return;start.value=from;end.value=to;applyFilters();},filters));
       filterHost.classList.add('pdi-perf-filter-card');if(context.can_manage)filterHost.dataset.sectorCommon='filters';else filterHost.dataset.sectorPane='history';filterHost.append(f);
       if(context.can_manage)dashboard(summary);
       if(context.can_view_logs){

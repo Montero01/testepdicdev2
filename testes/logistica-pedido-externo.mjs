@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
-import {parseHTML} from '/workspace/work/academy-icons-qa/node_modules/linkedom/esm/index.js';
+import {parseHTML} from 'linkedom';
 
 const base=new URL('../',import.meta.url),source=file=>fs.readFileSync(new URL(file,base),'utf8');
 const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -29,7 +29,7 @@ function boot(records=[]){
  }};
  window.CDEModelData={getPerson:()=>({full_name:'Responsável QA'})};window.CDELogisticsCalculations={monthEnd:date=>date};
  const runtime=vm.createContext({window,document,Intl,Date,Error,console,BigInt,crypto:{randomUUID},URL,Blob,Uint8Array,setTimeout,clearTimeout});
- for(const file of ['assets/arquivos.js','assets/gestao-desempenho.js','assets/logistica-calculos.js','assets/logistica.js'])vm.runInContext(source(file),runtime,{filename:file});
+ for(const file of ['assets/arquivos.js','assets/gestao-desempenho.js','assets/logistica-calculos.js','assets/numeros.js','assets/logistica.js'])vm.runInContext(source(file),runtime,{filename:file});
  const flush=async()=>{for(let i=0;i<5;i++)await new Promise(resolve=>setTimeout(resolve,0));};
  const q=selector=>document.querySelector(selector);
  return{window,document,state,q,flush,async start(){window.CDELogistics.mount({db,host:q('#host')});await flush();[...q('.log-tabs').querySelectorAll('button')].find(b=>b.textContent==='Movimentações de Carga').click();await flush();},fill(order='000123'){q('#log-new-vehicle').value=vehicle;q('#log-new-person').value=person;q('#log-new-m2').value='100,125';q('#log-new-km').value='20';q('#log-new-order_number').value=order;},async submit(form=q('.log-record-form')){form.dispatchEvent(new window.Event('submit',{cancelable:true}));await flush();},async edit(){const details=q('.log-record details[data-record-editor]');assert(details,'Adjustment is available');details.open=true;details.dispatchEvent(new window.Event('toggle'));await flush();return details.querySelector('form');}};
