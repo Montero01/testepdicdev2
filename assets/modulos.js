@@ -26,7 +26,7 @@
      function fail(){finish();if(css)node.removeAttribute('href');else node.remove();reject(new Error('Falha ao carregar '+name));}
      node.onload=()=>{finish();resolve();};node.onerror=fail;
      if(css)node.href=node.dataset.file;
-     else {node.async=false;node.src=new URL(name+'.js?v=20261223-7',base).href;document.head.append(node);}
+     else {node.async=false;node.src=new URL(name+'.js?v=20261223-8',base).href;document.head.append(node);}
    });
    cache.set(key,promise);
    promise.catch(()=>cache.delete(key));
