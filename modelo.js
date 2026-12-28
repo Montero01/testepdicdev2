@@ -132,7 +132,7 @@
  let reportRange=null,reportRequest=0;
  function renderAnalytics(){
  const root=$('#page-content'), host=el('div');host.id='sector-indicators';
- root.append(pageHeading('Indicadores e metas','Acompanhe as metas mensais por setor e os resultados lançados.'),host);
+ root.append(pageHeading('Indicadores e metas','Acompanhe as metas por período e setor e os resultados lançados.'),host);
  if(window.CDEIndicators)routeController=window.CDEIndicators(host,D.db,D.today);
  else host.append(empty('Não foi possível abrir os indicadores. Atualize a página.'));
  if(!D.isStaff())return;
