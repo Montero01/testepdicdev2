@@ -9,7 +9,6 @@
    stock: [...common,'numeros','estoque'],
    sales: [...common,'comercial-calculos','comercial-metas-calculos','comercial-metas-ui','comercial-xls','comercial-importacao','comercial'],
    management: ['graficos','xlsx-0.20.3.min','gerencia-calculos','gerencia'],
-   analytics: ['numeros','gestao-desempenho'],
    eg: ['graficos','erika-glass/calculos','erika-glass/app'],
    areas: ['auditoria','acessos-desempenho']
  };

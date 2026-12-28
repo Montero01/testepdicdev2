@@ -77,9 +77,9 @@ function runtime(t){
  w.eval(read('assets/modulos.js'));
  return {loader:w.CDEModules,d,requested,block:v=>offline=v};
 }
-test('Indicadores abre diretamente com orçamento e conversão monetária',async t=>{
+test('Rota removida de Indicadores não carrega módulos',async t=>{
  const {loader,requested}=runtime(t);await loader.prepare('analytics');
- for(const name of ['numeros','gestao-desempenho'])assert.ok(requested.includes('assets/'+name+'.js'));
+ assert.equal(requested.length,0);
 });
 test('Erika Glass e estoque E.G. carregam gráficos sem abrir outro setor',async t=>{
  for(const key of ['eg','egstock']){
