@@ -1,0 +1,98 @@
+.apPanel {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+}
+.apPanel :is(header, form, header div) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.apPanel header div:first-child:has(h1) {
+  display: block;
+}
+.apPanel :is(h1, h3) {
+  margin: 5px 0 10px;
+}
+.apPanel article {
+  background: var(--surface, Canvas);
+  border: 1px solid #8496aa50;
+  padding: 18px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.apPanel :is(button, input, select) {
+  font: inherit;
+  border: 1px solid #8194a566;
+  color: inherit;
+  background: transparent;
+  border-radius: 8px;
+  padding: 10px;
+  max-width: 100%;
+}
+.apPanel button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.apPanel
+  button:is(
+    :hover,
+    :last-child:not([data-act]),
+    [data-act="today"],
+    [data-act="approve"]
+  ) {
+  background: #205c78;
+  color: white;
+}
+.apPanel label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.apPanel strong {
+  display: block;
+  font-size: clamp(17px, 2vw, 25px);
+  margin-top: 10px;
+}
+.apStats,
+.apPlots {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.apPlots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.apPanel svg {
+  width: 100%;
+  fill: currentColor;
+  text-anchor: middle;
+  font-size: 13px;
+}
+.apPanel table {
+  width: 100%;
+  white-space: nowrap;
+  border-collapse: collapse;
+}
+.apPanel :is(th, td) {
+  padding: 12px 8px;
+  text-align: left;
+  border-bottom: 1px solid #8194a533;
+}
+.apPanel small {
+  display: block;
+  margin-top: 10px;
+  opacity: 0.8;
+}
+@media (max-width: 900px) {
+  .apPlots,
+  .apStats {
+    grid-template-columns: 1fr;
+  }
+  .apPanel article {
+    padding: 12px;
+  }
+}

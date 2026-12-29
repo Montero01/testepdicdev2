@@ -3,6 +3,7 @@
  const base = document.currentScript.src;
  const common = ['graficos','gestao-desempenho','auditoria'];
  const routes = {
+   apontador: ['apontador'],
    pcp: [...common,'performance-ui','desempenho'],
    cash: [...common,'performance-ui','desempenho-caixa'],
    logistics: [...common,'numeros','logistica-calculos','logistica'],

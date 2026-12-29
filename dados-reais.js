@@ -50,7 +50,7 @@
  let generation=0,optionalState={};
  function optionalContexts(){
    const result={values:{},state:{},changed:null};
-   for(const key of ['sales','eg','management']){
+   for(const key of ['sales','eg','management','apontador']){
      result.state[key]='pending';
      const controller=new AbortController();
      let timer;
@@ -81,6 +81,7 @@
    const {sales,eg,management}=extras.values;
    optionalState={...extras.state};
    access={...ctx,modules:[...base]};
+   if(extras.values.apontador?.allowed)access.modules.push({page_key:'apontador',module_key:'apontador',label:'Apontador',can_view:true});
    if(sales?.allowed===true)access.modules=[...access.modules,{module_key:'sales_campaign',area_key:'comercial',label:'Comercial · Vendas',page_key:'sales',can_view:sales.can_manage,can_collect:sales.is_participant,can_correct:sales.can_manage,can_register:sales.can_manage}];managementContext=management||{allowed:false};egContext=eg||{allowed:false};if(egContext.allowed===true){const egModule=(key,label)=>({module_key:key,area_key:'erika_glass',label,page_key:key,can_view:egContext.can_manage===true,can_collect:true,can_correct:egContext.can_manage===true,can_register:false});if(egContext.can_eg===true||egContext.can_stock_module===true)access.modules=[...access.modules,egModule('eg','Erika Glass')];}
  }
  update();
