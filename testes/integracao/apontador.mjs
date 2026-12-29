@@ -14,6 +14,12 @@ insert into pdi_pcp_daily values('2026-12-18',4,false),('2026-12-18',9,true);`);
 await db.exec(
   fs.readFileSync("supabase/migrations/20261231090000_apontador.sql", "utf8"),
 );
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/20261231100000_apontador_semana.sql",
+    "utf8",
+  ),
+);
 async function rpc({ action, payload = {}, anchor = null }) {
   return (
     await db.query("select public.pdi_apontador($1,$2,$3) j", [
@@ -28,9 +34,10 @@ const create = (n) =>
     action: "create",
     payload: { day: "2026-12-" + n, done: 600, loss: 10, expected: 800 },
   });
-for (const n of [14, 17, 19]) await assert.rejects(create(n));
-for (const n of [15, 16]) await create(n);
-await assert.rejects(create(16));
+for (const n of [11, 12, 13, 14, 15, 16, 17, 19])
+  await assert.rejects(create(n));
+for (const n of ["09", 10]) await create(n);
+await assert.rejects(create(10));
 await assert.rejects(rpc({ action: "goal", payload: { goal: 850 } }));
 const b = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
@@ -65,7 +72,14 @@ try {
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
   await click("Lançamento manual");
-  assert.equal(await p.locator("option").count(), 2);
+  assert.equal(await p.locator("[name=day]").getAttribute("max"), "2026-12-10");
+  await p.fill("[name=day]", "2025-01-01");
+  await p.fill("[name=done]", "300");
+  await p.fill("[name=loss]", "4");
+  await click("Salvar");
+  await p.waitForSelector("text=300 m²");
+  await click("Solicitar inclusão");
+  assert.equal(await p.locator("[name=day]").getAttribute("min"), "2026-12-11");
   await click("Cancelar");
   await click("Lançar hoje");
   await p.fill("[name=done]", "640");
@@ -101,6 +115,20 @@ try {
   assert.equal(result.month, 27);
   assert.equal(result.days[4].goal, 800);
   assert.equal(result.days[4].saved, 7);
+  await db.exec("update auth.users set email='lucasperes@pdicde.com'");
+  const missing = {
+    action: "missing",
+    payload: { day: "2026-12-11", done: 500, loss: 8, reason: "Esquecimento" },
+  };
+  const pending = await rpc(missing);
+  assert.equal(pending.month, 27);
+  await assert.rejects(rpc(missing));
+  await db.exec("update auth.users set email='rodrigofreire@pdicde.com'");
+  const approved = await rpc({
+    action: "approve",
+    payload: { id: pending.queue[0].id },
+  });
+  assert.equal(approved.month, 35);
   console.log("OK");
 } finally {
   await b.close();

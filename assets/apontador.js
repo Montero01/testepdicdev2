@@ -88,22 +88,24 @@ ${values
           op = role === "operator",
           mg = role === "manager";
         days.month = data.month;
-        root.innerHTML = `<header><div><small>DESEMPENHO / PRODUÇÃO</small><h1>Apontador</h1>Meta diária · ${area(goal)}</div><div>${op ? button("manual", "Lançamento manual") + button("today", "Lançar hoje", today) : mg ? button("goal", "Editar meta") : ""}</div></header>
+        root.innerHTML = `<header><div><small>DESEMPENHO / PRODUÇÃO</small><h1>Apontador</h1>Meta diária · ${area(goal)}</div><div>${op ? button("missing", "Solicitar inclusão") + button("manual", "Lançamento manual") + button("today", "Lançar hoje", today) : mg ? button("goal", "Editar meta") : ""}</div></header>
 <section id="apForm"></section>
 <header><div>${button("prev", "← Semana")} ${date(days[0].day)} a ${date(days[6].day)} ${days[6].day < today ? button("next", "Semana →") : ""}</div><label>Mês de referência <input type="month" value="${anchor.slice(0, 7)}" max="${today.slice(0, 7)}"></label>${button("current", "Hoje")}</header>
 ${charts(days)}
-<article><h3>Fechamentos da semana</h3><div style="overflow:auto"><table><thead><tr>${["Dia", "Realizado", "Meta", "Produtividade", "Perda", "Salvo do dia · PCP", "Ajuste"].map((h) => "<th>" + h + "</th>").join("")}</tr></thead><tbody>${days.map((d, i) => `<tr><td>${labels[i]} ${date(d.day)}</td>${(d.goal ? [area(d.done), area(d.goal), fmt((d.done * 100) / d.goal) + "%", area(d.loss)] : ["—", "—", "—", "—"]).map((v) => "<td>" + v + "</td>").join("")}<td>${d.day > today ? "—" : area(d.saved)}</td><td>${d.pending ? "Em análise" : d.goal && op ? button("request", "Solicitar ajuste", d.day) : d.status || "—"}</td></tr>`).join("")}</tbody></table></div><small>Aproveitamento · cálculo suspenso</small></article>
+<article><h3>Fechamentos da semana</h3><div style="overflow:auto"><table><thead><tr>${["Dia", "Realizado", "Meta", "Produtividade", "Perda", "Salvo do dia · PCP", "Ajuste"].map((h) => "<th>" + h + "</th>").join("")}</tr></thead><tbody>${days.map((d, i) => `<tr><td>${labels[i]} ${date(d.day)}</td>${(d.goal ? [area(d.done), area(d.goal), fmt((d.done * 100) / d.goal) + "%", area(d.loss)] : ["—", "—", "—", "—"]).map((v) => "<td>" + v + "</td>").join("")}<td>${d.day > today ? "—" : area(d.saved)}</td><td>${d.pending ? "Em análise" : op && !d.goal && d.day < today && d.day >= shift(today, -7) ? button("missing", "Solicitar inclusão", d.day) : d.goal && op ? button("request", "Solicitar ajuste", d.day) : d.status || "—"}</td></tr>`).join("")}</tbody></table></div><small>Aproveitamento · cálculo suspenso</small></article>
 <section id="apQueue"></section>`;
         for (const q of data.queue) {
           const item = document.createElement("article");
           item.textContent =
             q.day.split("-").reverse().join("/") +
             " · Realizado " +
-            area(q.original_done) +
+            (q.original_done == null
+              ? "Sem lançamento"
+              : area(q.original_done)) +
             " → " +
             area(q.done) +
             " · Perda " +
-            area(q.original_loss) +
+            (q.original_loss == null ? "—" : area(q.original_loss)) +
             " → " +
             area(q.loss) +
             " · " +
@@ -121,15 +123,16 @@ ${charts(days)}
       function form(a, day) {
         const d = data.days.find((x) => x.day === day),
           goal = a === "goal",
-          req = a === "request",
+          missing = a === "missing",
+          req = missing || a === "request",
           manual = a === "manual";
         const input = (name, label, value = "") =>
           `<label>${label} (m²)<input required type="number" min="${goal ? 0.001 : 0}" max="999999999" step=".001" name="${name}" value="${value}"></label>`;
         const box = root.querySelector("#apForm");
-        box.innerHTML = `<article><h3>${goal ? "Meta para novos registros" : req ? "Solicitar ajuste · " + date(day) : manual ? "Lançamento manual" : "Fechamento · " + date(day)}</h3><form>${manual ? `<label>Data<select name="day">${[2, 3].map((n) => `<option value="${shift(data.today, -n)}">${date(shift(data.today, -n))}</option>`).join("")}</select></label>` : `<input type="hidden" name="day" value="${day}">`}
+        box.innerHTML = `<article><h3>${goal ? "Meta para novos registros" : missing ? "Solicitar inclusão ao supervisor" : req ? "Solicitar ajuste · " + date(day) : manual ? "Lançamento manual" : "Fechamento · " + date(day)}</h3><form>${manual ? `<label>Data<input required type="date" name="day" max="${shift(data.today, -8)}"></label>` : missing ? `<label>Data<input required type="date" name="day" value="${day}" min="${shift(data.today, -7)}" max="${shift(data.today, -1)}"></label>` : `<input type="hidden" name="day" value="${day}">`}
 ${goal ? input("goal", "Meta", data.goal) : input("done", "Realizado do dia", d?.done ?? "") + input("loss", "Perda", d?.loss ?? "") + "<output></output>"}
 ${req ? '<label>Motivo<input required maxlength="500" name="reason"></label>' : ""}
-${button("cancel", "Cancelar")}<button>${req ? "Enviar solicitação" : "Salvar"}</button></form><small>${manual ? "Ontem está bloqueado. " : ""}${goal ? "Os registros existentes mantêm a meta original." : ""}</small></article>`;
+${button("cancel", "Cancelar")}<button>${req ? "Enviar solicitação" : "Salvar"}</button></form><small>${manual ? "Para os sete dias anteriores, use Solicitar inclusão. Última data liberada para lançamento manual: " + shift(data.today, -8).split("-").reverse().join("/") + "" : ""}${goal ? "Os registros existentes mantêm a meta original." : ""}</small></article>`;
         const f = box.querySelector("form");
         if (!goal) {
           f.oninput = () => {
@@ -145,7 +148,10 @@ ${button("cancel", "Cancelar")}<button>${req ? "Enviar solicitação" : "Salvar"
         }
         f.onsubmit = (e) => {
           e.preventDefault();
-          run(goal || req ? a : "create", {expected:data.goal,...Object.fromEntries(new FormData(f))});
+          run(goal || req ? a : "create", {
+            expected: data.goal,
+            ...Object.fromEntries(new FormData(f)),
+          });
         };
         box.scrollIntoView({ block: "nearest" });
       }
@@ -160,7 +166,7 @@ ${button("cancel", "Cancelar")}<button>${req ? "Enviar solicitação" : "Salvar"
         if (!a || busy) return;
         if (a === "cancel")
           return root.querySelector("#apForm").replaceChildren();
-        if (["today", "manual", "goal", "request"].includes(a))
+        if (["missing", "today", "manual", "goal", "request"].includes(a))
           return form(a, day);
         if (["approve", "reject"].includes(a)) return run(a, { id: day });
         anchor =
